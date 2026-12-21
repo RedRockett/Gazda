@@ -538,9 +538,35 @@ export class BoardScene {
   }
 
   // Space taken by HUD panels, so the board is centred in the free area.
+  // Phones in landscape get their own HUD layout (see style.css), and the camera frames the board
+  // in whatever space the panels leave free.
   hudInsets() {
-    const wide = window.innerWidth > 860;
-    return { right: wide ? 340 : 0, bottom: wide ? 110 : 130, top: wide ? 0 : 60 };
+    const W = window.innerWidth, H = window.innerHeight;
+    const game = document.getElementById('game');
+    const el = (id) => document.getElementById(id);
+    if (H <= 520 && W > H) { // phone in landscape: players on the left, buttons + actions on the right
+      const pl = el('players');
+      return { left: (pl?.offsetWidth || 120) + 16, right: 64 + 252, top: 0, bottom: 0 };
+    }
+    if (W > 860) { // desktop / tablet
+      const collapsed = game?.classList.contains('side-collapsed');
+      return { left: 0, right: collapsed ? 0 : 340, bottom: 110, top: 0 };
+    }
+    // phone in portrait: buttons and players along the top, actions at the bottom
+    const pl = el('players');
+    return { left: 0, right: 0, top: 62 + (pl?.offsetHeight || 110) + 6, bottom: 150 };
+  }
+
+  // Free screen area around the board and the camera distance that fits a given width/height there.
+  freeArea() {
+    const w = this.container.clientWidth || window.innerWidth, h = this.container.clientHeight || window.innerHeight;
+    const ins = this.hudInsets();
+    return { w, h, ins, freeW: Math.max(160, w - ins.left - ins.right), freeH: Math.max(160, h - ins.top - ins.bottom), fullH: h + ins.top + ins.bottom };
+  }
+  fitDist(wantW, wantH) {
+    const a = this.freeArea();
+    const k = a.fullH / (2 * Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2)));
+    return k * Math.max(wantW / a.freeW, wantH / a.freeH);
   }
 
   resetView() {
@@ -556,15 +582,11 @@ export class BoardScene {
   }
 
   defaultPose() {
-    const w = this.container.clientWidth || window.innerWidth, h = this.container.clientHeight || window.innerHeight;
-    const ins = this.hudInsets();
-    const aspect = (w - ins.right) / Math.max(200, h - ins.bottom - ins.top);
-    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
-    const fullH = h + ins.bottom + ins.top; // the camera's field of view spans this many pixels
-    // distance at which ~13.4 world units (the board, plus a little margin) fit the free width
-    const dist = Math.max(19, (13.4 * fullH) / (2 * tanHalf * (w - ins.right)));
-    const dir = aspect < 1 ? new THREE.Vector3(0, 0.95, 0.3) : new THREE.Vector3(0, 0.8, 0.6);
-    dir.normalize();
+    const a = this.freeArea();
+    const aspect = a.freeW / a.freeH;
+    const dir = (aspect < 1 ? new THREE.Vector3(0, 0.95, 0.3) : aspect < 1.25 ? new THREE.Vector3(0, 0.9, 0.45) : new THREE.Vector3(0, 0.8, 0.6)).normalize();
+    // the board (13.4 units with a little margin) must fit both the free width and, seen at this tilt, the free height
+    const dist = Math.max(19, this.fitDist(13.4, 13.4 * (dir.y * 0.92 + 0.12)));
     return { pos: dir.multiplyScalar(dist).add(new THREE.Vector3(0, 0, 0.3)), target: new THREE.Vector3(0, 0, 0.3), dist };
   }
 
@@ -590,11 +612,11 @@ export class BoardScene {
     // keep the direction the player was looking from, but come in lower and closer
     const look = saved.pos.clone().sub(saved.target);
     const azimuth = Math.atan2(look.x, look.z);
-    const w = this.container.clientWidth || window.innerWidth, h = this.container.clientHeight || window.innerHeight;
-    const narrow = w / Math.max(1, h) < 1;
+    const fa = this.freeArea();
+    const narrow = fa.freeW / fa.freeH < 1;
     this.follow = {
       mesh: tk.mesh, saved, azimuth,
-      dist: narrow ? 11 : 8.5, polar: THREE.MathUtils.degToRad(48),
+      dist: narrow ? 11 : 8.5, polar: THREE.MathUtils.degToRad(narrow ? 36 : 48),
       target: saved.target.clone(), pos: saved.pos.clone(), resetAfter: false, seq: 0, returning: false,
     };
     this.controls.enabled = false;
@@ -665,14 +687,18 @@ export class BoardScene {
     const m = f.mesh.getWorldPosition(new THREE.Vector3());
     const sh = f.shot; // a framed shot (the drawn card) overrides distance and angle
     let want = new THREE.Vector3(m.x, sh?.exact ? m.y : BOARD_Y + 0.25, m.z), dist = sh?.dist ?? f.dist;
+    // on tall, narrow screens aim a little inwards so the view shows board rather than empty table
+    if (!sh) { const fa = this.freeArea(); if (fa.freeW / fa.freeH < 1) want.lerp(new THREE.Vector3(0, want.y, 0), 0.38); }
     if (f.focus?.length) {
       // frame several things at once (payer and owner during rent)
       const pts = f.focus.map((fn) => fn());
       const box = new THREE.Box3().setFromPoints(pts);
       want = box.getCenter(new THREE.Vector3()).setY(BOARD_Y + 0.25);
       const size = box.getSize(new THREE.Vector3());
-      dist = Math.max(f.dist, Math.hypot(size.x, size.z) * 1.05 + 4.5);
+      dist = Math.max(f.dist, Math.hypot(size.x, size.z) * 1.05 + 4.5, this.fitDist(size.x + 3.5, size.z * 0.8 + 3));
     }
+    // on narrow or short screens pull back far enough that the piece and its neighbours stay in view
+    dist = Math.max(dist, sh ? this.fitDist(4.4, 3.4) : this.fitDist(5.6, 4.2));
     const k = 1 - Math.exp(-dt * 4.5); // smooth, frame-rate independent
     f.target.lerp(want, k);
     f.curDist = (f.curDist ?? f.dist) + (dist - (f.curDist ?? f.dist)) * k;
@@ -693,10 +719,17 @@ export class BoardScene {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.renderer.setSize(w, h);
     const ins = this.hudInsets();
-    const fw = w + ins.right, fh = h + ins.bottom + ins.top;
+    const fw = w + ins.left + ins.right, fh = h + ins.bottom + ins.top;
     this.camera.aspect = fw / fh;
     this.camera.setViewOffset(fw, fh, ins.right, ins.bottom, w, h);
     this.camera.updateProjectionMatrix();
+    // The screen changed shape (phone rotated, window resized, a panel folded away): refit the board.
+    const key = `${w}x${h}:${ins.left},${ins.right},${ins.top},${ins.bottom}`;
+    if (this.layoutKey && key !== this.layoutKey && !this.follow) {
+      clearTimeout(this.refitTimer);
+      this.refitTimer = setTimeout(() => { if (!this.follow) this.glideHome(); }, 120);
+    }
+    this.layoutKey = key;
   }
 
   // Redraw the printed board (used once web fonts have loaded).

@@ -469,7 +469,9 @@ socket.on('state', ({ state: s, events }) => {
 function renderPlayers() {
   const host = state.hostId === me;
   const jackpot = state.settings?.freeParking ? `<div class="pot">🅿️ Free Parking jackpot: <b>${din(state.pot)}</b></div>` : '';
-  $('players').innerHTML = jackpot + state.players.map((p) => {
+  const mini = $('game').classList.contains('pl-mini');
+  const toggle = `<button class="pl-toggle" data-pltoggle title="${mini ? 'Show names' : 'Make smaller'}" aria-label="${mini ? 'Show names' : 'Make smaller'}">${mini ? '»' : '«'}</button>`;
+  $('players').innerHTML = toggle + jackpot + state.players.map((p) => {
     const turn = state.turn?.playerId === p.id && state.status === 'playing';
     if (!moneyHeld || !shownMoney.has(p.id)) shownMoney.set(p.id, p.money);
     const shown = shownMoney.get(p.id);
@@ -482,8 +484,34 @@ function renderPlayers() {
       <span class="money ${shown < 0 ? 'neg' : ''}" data-pid="${p.id}">${p.bankrupt ? '—' : din(shown)}</span>
     </div>`;
   }).join('');
+  // the camera frames the board around this panel, so refit when its size changes
+  const size = `${$('players').offsetWidth}x${$('players').offsetHeight}`;
+  if (size !== renderPlayers.size) { renderPlayers.size = size; scene?.resize(); }
 }
+// Folding HUD panels: the money panel can shrink to pieces + money, and on wide screens the
+// properties / log panel can fold away so the board gets the whole screen.
+const HUD_KEY = 'gazda.hud';
+const hud = (() => { try { return JSON.parse(localStorage.getItem(HUD_KEY)) || {}; } catch { return {}; } })();
+const phoneLandscape = () => window.innerHeight <= 520 && window.innerWidth > window.innerHeight;
+function applyHud() {
+  const g = $('game');
+  const miniPref = phoneLandscape() ? hud.miniLand : hud.mini;
+  g.classList.toggle('pl-mini', miniPref ?? phoneLandscape()); // phones in landscape start small
+  g.classList.toggle('side-collapsed', !!hud.sideCollapsed);
+  $('btn-side').classList.toggle('on', window.innerWidth > 860 && !phoneLandscape() ? !hud.sideCollapsed : $('side').classList.contains('open'));
+  if (state?.players) renderPlayers();
+  scene?.resize();
+}
+function saveHud() { try { localStorage.setItem(HUD_KEY, JSON.stringify(hud)); } catch {} }
+window.addEventListener('resize', () => { clearTimeout(applyHud.t); applyHud.t = setTimeout(applyHud, 80); });
+applyHud();
+
 $('players').addEventListener('click', async (e) => {
+  if (e.target.closest('[data-pltoggle]')) {
+    const mini = !$('game').classList.contains('pl-mini');
+    if (phoneLandscape()) hud.miniLand = mini; else hud.mini = mini;
+    saveHud(); applyHud(); return;
+  }
   const id = e.target.dataset?.kick;
   if (id && await askConfirm(`Remove ${player(id)?.name}? Their properties go back to the bank.`, 'Remove')) send('kick', { target: id });
 });
@@ -658,7 +686,11 @@ document.querySelectorAll('.tabs button').forEach((b) => {
     if (b.dataset.tab === 'chat') { renderChat(); $('chat-log-2').scrollTop = $('chat-log-2').scrollHeight; }
   };
 });
-$('btn-side').onclick = () => $('side').classList.toggle('open');
+$('btn-side').onclick = () => {
+  if (window.innerWidth > 860 && !phoneLandscape()) { hud.sideCollapsed = !hud.sideCollapsed; saveHud(); }
+  else $('side').classList.toggle('open');
+  applyHud();
+};
 $('btn-view').onclick = () => scene?.resetView();
 $('btn-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); };
 applySettings();
