@@ -160,6 +160,12 @@ const POOLS = {
     (c, t, p) => { tone(c, t, 70 * p, 0.7, { vol: 0.25, glide: 30, wet: 1 }); hiss(c, t, 0.9, { vol: 0.14, type: 'lowpass', freq: 500, to: 150, wet: 1 }); },
     (c, t, p) => { tone(c, t, 110 * p, 0.35, { vol: 0.18, glide: 50 }); for (let k = 0; k < 22; k++) hiss(c, t + 0.15 + Math.random() * 0.9, 0.02, { vol: 0.04, freq: 5000 + Math.random() * 2000, q: 3 }); },
   ],
+  // distant thunder: a soft, low rumble (the storm before the rainbow)
+  thunder: [
+    (c, t, p) => { hiss(c, t, 2.2, { vol: 0.09, type: 'lowpass', freq: 380 * p, to: 120, wet: 1 }); tone(c, t + 0.05, 55 * p, 1.6, { vol: 0.08, glide: 38, wet: 1 }); },
+    (c, t, p) => { hiss(c, t, 0.15, { vol: 0.06, type: 'lowpass', freq: 900 * p, to: 400 }); hiss(c, t + 0.12, 2.6, { vol: 0.08, type: 'lowpass', freq: 300 * p, to: 90, wet: 1 }); },
+    (c, t, p) => { for (let k = 0; k < 3; k++) hiss(c, t + k * 0.45, 1.2, { vol: 0.06, type: 'lowpass', freq: (320 - k * 60) * p, to: 100, wet: 1 }); },
+  ],
   powerDown: [
     (c, t, p) => { tone(c, t, 220 * p, 0.9, { type: 'sawtooth', vol: 0.05, glide: 35 }); tone(c, t, 110 * p, 0.9, { vol: 0.12, glide: 25 }); },
     (c, t, p) => { hiss(c, t, 0.08, { vol: 0.2, freq: 3000, q: 2 }); tone(c, t + 0.05, 160 * p, 1.2, { type: 'square', vol: 0.03, glide: 30 }); tone(c, t + 0.05, 80 * p, 1.2, { vol: 0.14, glide: 20 }); },
@@ -206,6 +212,7 @@ export const sfx = {
   rocket: () => play('rocket', POOLS.rocket),
   boom: () => play('boom', POOLS.boom),
   powerDown: () => play('powerDown', POOLS.powerDown),
+  thunder: () => play('thunder', POOLS.thunder),
   gavel: (n = 2) => play('gavel', POOLS.gavel, n),
   card: () => play('card', POOLS.card),
   step: () => play('step', POOLS.step),

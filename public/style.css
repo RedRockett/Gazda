@@ -604,3 +604,29 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
   .dice-caption { font-size: 1.1rem; top: 5%; }
   .dice-result { top: 66%; }
 }
+
+/* ===== the action panel as a pop-up ===== */
+#actions { transition: padding .2s, opacity .2s; z-index: 4; }
+#actions.idle { padding: 7px 16px; min-width: 0; opacity: .92; border-radius: 999px; }
+#actions.idle .status { font-size: .9rem; }
+#actions.pop { animation: actPop .32s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes actPop { from { opacity: 0; transform: translateX(-50%) translateY(24px) scale(.94); } }
+@media (max-height: 520px) and (orientation: landscape) {
+  #actions.pop { animation-name: actPopSide; }
+  #actions.idle { width: auto; max-width: 246px; }
+}
+@keyframes actPopSide { from { opacity: 0; transform: translateY(24px) scale(.94); } }
+
+/* wide screens: the action pop-up sits bottom-right, under the properties panel, beside the board */
+@media (min-width: 861px) and (min-height: 521px) {
+  #actions { left: auto; right: 12px; bottom: 12px; transform: none; width: 320px; min-width: 0; max-width: none; max-height: calc(100vh - 90px); overflow-y: auto; }
+  #actions.idle { width: auto; max-width: 320px; }
+  #actions.pop { animation-name: actPopSide; }
+  #actions .move-cols { grid-template-columns: 1fr; }
+  #side { bottom: 150px; }
+}
+@media (max-height: 520px) and (orientation: landscape) {
+  #actions { width: 206px; }
+  #actions.idle { max-width: 206px; }
+  #actions .row, #actions > button { width: 100%; }
+}

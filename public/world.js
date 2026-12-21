@@ -586,6 +586,8 @@ export function buildCity(scene) {
   const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(EDGE * 2, EDGE * 2),
     new THREE.MeshPhysicalMaterial({ map: water, normalMap: ripples, normalScale: new THREE.Vector2(0.35, 0.35),
       roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.05, color: '#ffffff' }));
+  // sharp, steady ripples when the river is seen from far away at a shallow angle
+  water.anisotropy = ripples.anisotropy = 8;
   waterMesh.rotation.x = -Math.PI / 2;
   waterMesh.position.y = WATER_Y;
   waterMesh.receiveShadow = true;

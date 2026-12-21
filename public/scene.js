@@ -546,11 +546,11 @@ export class BoardScene {
     const el = (id) => document.getElementById(id);
     if (H <= 520 && W > H) { // phone in landscape: players on the left, buttons + actions on the right
       const pl = el('players');
-      return { left: (pl?.offsetWidth || 120) + 16, right: 64 + 252, top: 0, bottom: 0 };
+      return { left: (pl?.offsetWidth || 120) + 16, right: 64 + 214, top: 0, bottom: 0 };
     }
     if (W > 860) { // desktop / tablet
-      const collapsed = game?.classList.contains('side-collapsed');
-      return { left: 0, right: collapsed ? 0 : 340, bottom: 110, top: 0 };
+      // the right column holds the properties panel and the action pop-up under it
+      return { left: 0, right: 340, bottom: 0, top: 0 };
     }
     // phone in portrait: buttons and players along the top, actions at the bottom
     const pl = el('players');
@@ -586,8 +586,27 @@ export class BoardScene {
     const aspect = a.freeW / a.freeH;
     const dir = (aspect < 1 ? new THREE.Vector3(0, 0.95, 0.3) : aspect < 1.25 ? new THREE.Vector3(0, 0.9, 0.45) : new THREE.Vector3(0, 0.8, 0.6)).normalize();
     // the board (13.4 units with a little margin) must fit both the free width and, seen at this tilt, the free height
-    const dist = Math.max(19, this.fitDist(13.4, 13.4 * (dir.y * 0.92 + 0.12)));
+    const dist = this.fitBoard(dir, 0.3);
     return { pos: dir.multiplyScalar(dist).add(new THREE.Vector3(0, 0, 0.3)), target: new THREE.Vector3(0, 0, 0.3), dist };
+  }
+
+  // Closest camera distance (along `dir`, aimed at the board centre) at which all four corners of the
+  // board, rim included, project inside the free screen area. Perspective is accounted for exactly.
+  fitBoard(dir, tz = 0) {
+    const a = this.freeArea();
+    const tanHalf = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
+    const limX = tanHalf * a.freeW / a.fullH * 0.97, limY = tanHalf * a.freeH / a.fullH * 0.97;
+    const R = H + 0.3, target = new THREE.Vector3(0, 0, tz);
+    const corners = [[-R, -R], [R, -R], [-R, R], [R, R]].map(([x, z]) => new THREE.Vector3(x, BOARD_Y, z));
+    const cam = new THREE.PerspectiveCamera(), v = new THREE.Vector3();
+    const fits = (d) => {
+      cam.position.copy(dir).multiplyScalar(d).add(target); cam.lookAt(target); cam.updateMatrixWorld();
+      const inv = cam.matrixWorldInverse;
+      return corners.every((c) => { v.copy(c).applyMatrix4(inv); const z = -v.z; return z > 0.5 && Math.abs(v.x) / z <= limX && Math.abs(v.y) / z <= limY; });
+    };
+    let lo = 8, hi = 200;
+    for (let i = 0; i < 30; i++) { const m = (lo + hi) / 2; if (fits(m)) hi = m; else lo = m; }
+    return hi;
   }
 
   // ---------- follow camera ----------
@@ -788,6 +807,10 @@ export class BoardScene {
       this.renderer.shadowMap.needsUpdate = true;
       if (this.shadowFrames > 0) this.shadowFrames--;
     }
+    // Depth precision: the river, shores and paving are millimetres apart, so when the camera pulls far
+    // back (phones in portrait) a tiny near plane makes them flicker. Move the near plane out with distance.
+    const near = Math.min(3, Math.max(0.2, this.camera.position.distanceTo(this.controls.target) * 0.07));
+    if (Math.abs(near - this.camera.near) > this.camera.near * 0.05) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
     this.renderer.render(this.scene, this.camera);
   }
 

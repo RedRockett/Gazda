@@ -510,8 +510,9 @@ export function dusk(s, ms, depth) {
     if (s.duskJob !== job) return; // a newer dusk took over
     const k = (t < 0.12 ? t / 0.12 : t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1) * depth;
     env.sun.intensity = base.sun * (1 - k);
-    if (env.hemi) env.hemi.intensity = base.hemi * (1 - k * 0.8);
-    s.scene.environmentIntensity = base.env * (1 - k * 0.8);
+    const fl = s.flash || 0; // lightning flashes during a storm
+    if (env.hemi) env.hemi.intensity = base.hemi * (1 - k * 0.8) + base.hemi * 1.6 * fl;
+    s.scene.environmentIntensity = base.env * (1 - k * 0.8) + base.env * 1.2 * fl;
   }).then(() => {
     if (s.duskJob !== job) return;
     env.sun.intensity = base.sun; if (env.hemi) env.hemi.intensity = base.hemi; s.scene.environmentIntensity = base.env;
@@ -914,18 +915,41 @@ export function balloonFestival(s) {
 
 // Passing shower: a cloud drifts over the city with rain, followed by a rainbow over the river
 export function shower(s) {
-  const cloud = new THREE.Group();
-  const white = new THREE.MeshStandardMaterial({ color: '#f2f4f7', roughness: 1, transparent: true, opacity: 0.95 });
-  for (let k = 0; k < 9; k++) {
-    const puff = new THREE.Mesh(new THREE.SphereGeometry(0.35 + Math.random() * 0.25, 14, 10), white);
-    puff.position.set((k - 4) * 0.32 + (Math.random() - 0.5) * 0.2, Math.random() * 0.22, (Math.random() - 0.5) * 0.5);
-    puff.scale.y = 0.7;
-    cloud.add(puff);
+  // A storm rolls in: dark clouds, the city dims, heavy rain and lightning. Then the clouds
+  // lighten and drift on, and a rainbow appears.
+  const storm = new THREE.Group();
+  // slate-grey storm clouds; a little self-glow keeps them grey (not black) while the city is dimmed
+  const dark = new THREE.MeshLambertMaterial({ color: '#5d6673', emissive: '#2b313a', transparent: true, opacity: 0.97 });
+  const mid = new THREE.MeshLambertMaterial({ color: '#7a8390', emissive: '#363c46', transparent: true, opacity: 0.95 });
+  const puffs = [];
+  for (let layer = 0; layer < 2; layer++) {
+    for (let k = 0; k < 16; k++) {
+      const r = 0.45 + Math.random() * 0.4;
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), layer ? mid : dark);
+      puff.position.set((k - 7.5) * 0.36 + (Math.random() - 0.5) * 0.25, layer * 0.32 + Math.random() * 0.2, (Math.random() - 0.5) * 1.6);
+      puff.scale.y = 0.62;
+      puff.userData.bob = Math.random() * Math.PI * 2;
+      storm.add(puff); puffs.push(puff);
+    }
   }
-  const DROPS = 120, pos = new Float32Array(DROPS * 6);
+  // heavy rain falls from under the whole cloud bank
+  const DROPS = 520, pos = new Float32Array(DROPS * 6);
   const rainGeo = new THREE.BufferGeometry(); rainGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#8fb3d9', transparent: true, opacity: 0.7 }));
-  const drops = Array.from({ length: DROPS }, () => ({ x: (Math.random() - 0.5) * 2.8, z: (Math.random() - 0.5) * 0.8, ph: Math.random() }));
+  const rain = new THREE.LineSegments(rainGeo, new THREE.LineBasicMaterial({ color: '#cfe0f5', transparent: true, opacity: 0.9 }));
+  const drops = Array.from({ length: DROPS }, () => ({ x: (Math.random() - 0.5) * 5.4, z: (Math.random() - 0.5) * 1.8, ph: Math.random() }));
+  // lightning: a jagged bolt and a flash of light
+  const boltGeo = new THREE.BufferGeometry();
+  const bolt = new THREE.Line(boltGeo, new THREE.LineBasicMaterial({ color: '#f4f6ff', transparent: true, opacity: 0 }));
+  const glow = new THREE.Line(boltGeo, new THREE.LineBasicMaterial({ color: '#9fb6ff', transparent: true, opacity: 0, linewidth: 3 }));
+  const makeBolt = (x, z, top) => {
+    const pts = []; let px = x, pz = z;
+    for (let i = 0; i <= 9; i++) {
+      const y = top - (top - BOARD_Y - 0.12) * (i / 9);
+      pts.push(new THREE.Vector3(px, y, pz));
+      px += (Math.random() - 0.5) * 0.32; pz += (Math.random() - 0.5) * 0.18;
+    }
+    boltGeo.setFromPoints(pts);
+  };
   // rainbow: seven thin arcs
   const rainbow = new THREE.Group();
   ['#e53935', '#fb8c00', '#fdd835', '#43a047', '#1e88e5', '#3949ab', '#8e24aa'].forEach((c, k) => {
@@ -934,23 +958,52 @@ export function shower(s) {
   });
   rainbow.position.set(-0.3, BOARD_Y, -0.6);
   rainbow.rotation.y = 0.25;
-  s.scene.add(cloud, rain, rainbow);
-  const a = new THREE.Vector3(-10, BOARD_Y + 3.0, 0.8), b = new THREE.Vector3(10, BOARD_Y + 3.0, 0.2);
-  return s.ambientTween(30000, (t) => {
-    const k = Math.min(1, t / 0.7);
-    cloud.position.lerpVectors(a, b, k);
-    const raining = t > 0.12 && t < 0.62;
+  s.scene.add(storm, rain, bolt, glow, rainbow);
+
+  const DUR = 34000;
+  dusk(s, DUR * 0.62, 0.55); // the city goes dark under the storm
+  // the storm rolls in, sits over the city, then drifts away
+  const a = new THREE.Vector3(-11, BOARD_Y + 3.0, 0.6), mid0 = new THREE.Vector3(0, BOARD_Y + 3.0, 0.4), b = new THREE.Vector3(12, BOARD_Y + 3.3, 0);
+  const strikes = [0.2, 0.27, 0.33, 0.41, 0.47, 0.52].map((t) => t + (Math.random() - 0.5) * 0.03);
+  let nextStrike = 0, strikeAt = -1;
+  const grey = new THREE.Color('#5d6673'), light = new THREE.Color('#e4e7ec');
+  const greyMid = new THREE.Color('#7a8390');
+  const glowDark = new THREE.Color('#2b313a'), glowMid = new THREE.Color('#363c46'), glowLight = new THREE.Color('#9aa0a8');
+  return s.ambientTween(DUR, (t) => {
+    if (t < 0.16) storm.position.lerpVectors(a, mid0, ease(t / 0.16));
+    else if (t < 0.56) storm.position.copy(mid0).add(new THREE.Vector3((t - 0.16) * 2.2, 0, 0));
+    else storm.position.lerpVectors(mid0.clone().add(new THREE.Vector3(0.88, 0, 0)), b, ease((t - 0.56) / 0.44));
+    // the clouds lighten as the storm passes
+    const clear = t < 0.52 ? 0 : Math.min(1, (t - 0.52) / 0.16);
+    dark.color.copy(grey).lerp(light, clear); mid.color.copy(greyMid).lerp(light, clear);
+    dark.emissive.copy(glowDark).lerp(glowLight, clear); mid.emissive.copy(glowMid).lerp(glowLight, clear);
+    dark.opacity = mid.opacity = 0.97 - clear * 0.25;
+    puffs.forEach((p, i) => { p.position.y += Math.sin(t * 40 + p.userData.bob) * 0.0006; });
+
+    const raining = t > 0.12 && t < 0.58;
     rain.visible = raining;
     if (raining) {
+      rain.material.opacity = t < 0.18 ? (t - 0.12) / 0.06 * 0.9 : t > 0.52 ? (0.58 - t) / 0.06 * 0.9 : 0.9;
       for (let i = 0; i < DROPS; i++) {
-        const d = drops[i], fall = ((t * 60 + d.ph) % 1);
-        const x = cloud.position.x + d.x, z = cloud.position.z + d.z, y = cloud.position.y - 0.25 - fall * 2.7;
-        pos.set([x, y, z, x - 0.01, y - 0.14, z], i * 6);
+        const d = drops[i], fall = ((t * 90 + d.ph) % 1);
+        const x = storm.position.x + d.x + fall * 0.12, z = storm.position.z + d.z, y = storm.position.y - 0.3 - fall * 2.75;
+        pos.set([x, y, z, x - 0.035, y - 0.32, z], i * 6);
       }
       rainGeo.attributes.position.needsUpdate = true;
     }
+    // lightning strikes, each followed a moment later by thunder
+    if (nextStrike < strikes.length && t >= strikes[nextStrike]) {
+      nextStrike++; strikeAt = t;
+      makeBolt(storm.position.x + (Math.random() - 0.5) * 3.6, storm.position.z + (Math.random() - 0.5) * 1.0, storm.position.y - 0.2);
+      setTimeout(() => sfx.thunder?.(), 350 + Math.random() * 900);
+    }
+    const since = (t - strikeAt) * DUR; // ms since the last strike
+    const on = strikeAt >= 0 && since < 260 ? (since < 70 || (since > 120 && since < 190) ? 1 : 0.25) : 0;
+    bolt.material.opacity = on; glow.material.opacity = on * 0.6;
+    s.flash = on;
+
     // the rainbow fades in after the rain and out again
-    const rb = t < 0.55 ? 0 : t < 0.65 ? (t - 0.55) / 0.1 : t > 0.9 ? 1 - (t - 0.9) / 0.1 : 1;
+    const rb = t < 0.6 ? 0 : t < 0.7 ? (t - 0.6) / 0.1 : t > 0.92 ? 1 - (t - 0.92) / 0.08 : 1;
     rainbow.children.forEach((arc) => { arc.material.opacity = rb * 0.55; });
-  }).then(() => cleanup(s, cloud, rain, rainbow));
+  }).then(() => { s.flash = 0; cleanup(s, storm, rain, bolt, glow, rainbow); });
 }

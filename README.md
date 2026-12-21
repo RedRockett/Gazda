@@ -273,4 +273,6 @@ GAZDA is an original game. It uses no Monopoly names, artwork or logos. The gene
   - Easy: cautious and makes mistakes.
   - Normal.
   - Hard: blocks sets at auction, offers trades for the missing street of a set, mortgages smartly and builds cheap sets first.
-- **More diorama life events**: drone show (flag → GAZDA → heart), helicopter tour, banner plane, air show with tricolour smoke, hot-air balloon festival, and a passing shower with a rainbow. These join the blimp, planes (now with 4 liveries), fireworks and the Kula light show.
+- **Bigger board, pop-up actions**: the camera fits the whole board as large as the screen allows. The Roll / Propose buttons pop up beside the board (bottom-right on wide screens and in phone landscape, bottom in portrait) and shrink to a small status pill while you wait.
+- **Phones**: dedicated portrait and landscape layouts; the money panel can be shrunk with « / », 📋 opens or folds the properties panel, and the camera refits when you rotate the phone. Fixed the shimmering river in portrait.
+- **More diorama life events**: drone show (flag → GAZDA → heart), helicopter tour, banner plane, air show with tricolour smoke, hot-air balloon festival, and a thunderstorm (dark clouds, heavy rain, lightning and thunder) that clears to a rainbow. These join the blimp, planes (now with 4 liveries), fireworks and the Kula light show.

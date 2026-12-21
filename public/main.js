@@ -529,6 +529,17 @@ setInterval(() => {
   el.classList.toggle('low', s <= 10);
 }, 250);
 
+// The action panel is a pop-up: a small status pill while you wait, popping up with buttons when
+// there is something to do. It floats over the table, so the board keeps the whole screen.
+new MutationObserver(() => {
+  const el = $('actions');
+  const idle = !el.querySelector('button');
+  if (el.classList.contains('idle') !== idle) {
+    el.classList.toggle('idle', idle);
+    if (!idle) { el.classList.remove('pop'); void el.offsetWidth; el.classList.add('pop'); }
+  }
+}).observe($('actions'), { childList: true, subtree: true });
+
 function renderActions() {
   const el = $('actions');
   const p = mePlayer();
