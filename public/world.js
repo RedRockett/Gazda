@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { ICONS, NAME_FONT, roundRect } from './icons.js';
+import { buildScenery } from './scenery.js';
 
 export const BOARD_Y = 0.15; // printed board surface
 const LAND_Y = BOARD_Y + 0.03; // where land meshes are placed (bevel included)
@@ -1141,6 +1142,24 @@ const SCENES = {
     hemi: ['#ffe2b8', '#2a1a14', 0.5], sun: ['#ffe8c4', 1.75, [1, 20, 3]], env: 0.3,
     table: 'felt', deck: null, rail: null, ground: 'carpet', bushes: null, pots: true, room: true,
   },
+  // a river raft (splav) on the Sava at dusk, with Belgrade's lights across the water
+  splav: {
+    sky: [[0, '#1d2550'], [0.33, '#6a4a7a'], [0.46, '#f0906a'], [0.5, '#ffc890'], [0.505, '#33486a'], [1, '#1b2a44']], bg: '#4a4060', fog: '#5b4c68', clouds: 0.4,
+    hemi: ['#ffd2b0', '#2a3040', 0.5], sun: ['#ffb27a', 1.6, [-16, 9, -10]], env: 0.3,
+    table: 'oak', deck: ['#8a6a48', 'rgba(40,25,15,0.55)'], deckSize: 40, railR: 19.5, rail: '#6b4a30', ground: 'river', bushes: null, pots: false, stringLights: true,
+  },
+  // a Serbian village yard: farmhouse, plum trees, chickens
+  selo: {
+    sky: [[0, '#4a8fd8'], [0.4, '#9ccbf0'], [0.5, '#eef5f2'], [0.53, '#c8dcb0'], [1, '#7d9b62']], bg: '#a6d0f0', fog: '#e4eee8', clouds: 1,
+    hemi: ['#e2f0ff', '#7a6448', 0.6], sun: ['#fff2d8', 1.9, [-10, 18, -6]], env: 0.35,
+    table: 'linen', deck: null, rail: null, ground: 'grass', bushes: ['#4f8f3f', '#5c9c48', '#447f3c'], bushCount: 50, pots: false,
+  },
+  // a Belgrade rooftop at night, the city all around and far below
+  rooftop: {
+    sky: [[0, '#05081a'], [0.36, '#141a40'], [0.5, '#3a2a50'], [0.53, '#0c0f1c'], [1, '#05060c']], bg: '#0b1028', fog: '#121830', clouds: 0, stars: true,
+    hemi: ['#8a96d8', '#241c20', 0.45], sun: ['#ffd9b0', 1.1, [-9, 18, -7]], env: 0.25,
+    table: 'slate', deck: ['#8d9096', 'rgba(40,40,45,0.5)'], deckTiles: true, deckSize: 60, rail: '#3c3f45', ground: 'asphalt', groundY: -60, bushes: null, pots: true,
+  },
 };
 export const SCENE_NAMES = Object.keys(SCENES);
 
@@ -1163,11 +1182,28 @@ function tableMaterials(kind) {
       c.fillStyle = 'rgba(198,40,40,0.55)';
       for (let k = 0; k < 8; k += 2) { c.fillRect(k * 32, 0, 32, h); c.fillRect(0, k * 32, w, 32); }
     }, 9) }), '#6b2a22'];
+    case 'linen': return [new THREE.MeshStandardMaterial({ roughness: 0.95, map: canvasTexture(256, 256, (c, w, h) => {
+      // a white tablecloth with red cross-stitch folk embroidery (rosettes and a band)
+      c.fillStyle = '#fbf8f1'; c.fillRect(0, 0, w, h);
+      const st = (x, y, col = '#b8282e') => { c.fillStyle = col; c.fillRect(x, y, 5, 5); };
+      for (const [cx, cy] of [[64, 64], [192, 192]]) {
+        for (let k = -4; k <= 4; k++) { st(cx + k * 6, cy); st(cx, cy + k * 6); }
+        for (let k = 1; k <= 3; k++) { st(cx + k * 6, cy + k * 6); st(cx - k * 6, cy - k * 6); st(cx + k * 6, cy - k * 6); st(cx - k * 6, cy + k * 6); }
+        for (const [dx, dy] of [[-30, 0], [30, 0], [0, -30], [0, 30]]) { st(cx + dx, cy + dy, '#1f3f7a'); st(cx + dx + 6, cy + dy, '#1f3f7a'); st(cx + dx, cy + dy + 6, '#1f3f7a'); st(cx + dx + 6, cy + dy + 6, '#1f3f7a'); }
+      }
+      for (let x = 0; x < w; x += 12) { st(x, 126); st(x + 6, 120); st(x + 6, 132); } // zigzag band
+    }, 9) }), '#e9e2d4'];
+    case 'slate': return [new THREE.MeshStandardMaterial({ map: noiseTex('#34373d', ['#2a2c31', '#3f434a', '#2f3237'], 2500, 9), roughness: 0.5, metalness: 0.1 }), '#1f2125'];
     case 'felt': return [new THREE.MeshStandardMaterial({ map: noiseTex('#1f6b45', ['#185a39', '#257a50', '#1b6040'], 3000, 12), roughness: 1 }), '#4a1f14'];
     default: return [new THREE.MeshStandardMaterial({ map: woodTex('#a8653a', 'rgba(60,30,12,0.55)', 9, null), roughness: 0.55 }), '#7f4724'];
   }
 }
 function groundMaterial(kind) {
+  if (kind === 'river') {
+    const n = waterNormals(); n.repeat.set(40, 40);
+    return new THREE.MeshPhysicalMaterial({ color: '#2b4a66', roughness: 0.18, metalness: 0.1, clearcoat: 1, normalMap: n, normalScale: new THREE.Vector2(0.6, 0.6) });
+  }
+  if (kind === 'asphalt') return new THREE.MeshStandardMaterial({ color: '#0c0d12', roughness: 1 });
   if (kind === 'snow') return new THREE.MeshStandardMaterial({ map: noiseTex('#f4f7f9', ['#dfe7ee', '#ffffff', '#e8eef4'], 2500, 60), roughness: 1 });
   if (kind === 'sand') return new THREE.MeshStandardMaterial({ map: noiseTex('#e6cfa3', ['#d4b98a', '#f0dcb6', '#c9ad7d'], 3000, 60), roughness: 1 });
   if (kind === 'carpet') return new THREE.MeshStandardMaterial({ roughness: 1, map: canvasTexture(256, 256, (c, w, h) => {
@@ -1266,13 +1302,16 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
 
   // floor: a terrace deck, or carpet indoors
   if (S.deck) {
-    const deckTex = woodTex(S.deck[0], S.deck[1], 8, 7);
-    const deck = new THREE.Mesh(new THREE.PlaneGeometry(56, 56), new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.8 }));
+    const size = S.deckSize || 56;
+    const deckTex = S.deckTiles
+      ? canvasTexture(256, 256, (c, w, h) => { c.fillStyle = S.deck[0]; c.fillRect(0, 0, w, h); c.strokeStyle = S.deck[1]; c.lineWidth = 3; for (let k = 0; k <= w; k += 64) { c.beginPath(); c.moveTo(k, 0); c.lineTo(k, h); c.moveTo(0, k); c.lineTo(w, k); c.stroke(); } }, size / 4)
+      : woodTex(S.deck[0], S.deck[1], 8, 7 * size / 56);
+    const deck = new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.8 }));
     deck.rotation.x = -Math.PI / 2; deck.position.y = -4.5;
     deck.receiveShadow = true;
     scene.add(deck);
   }
-  const R = 27;
+  const R = S.railR || 27;
   if (S.rail) {
     const railMat = new THREE.MeshStandardMaterial({ color: S.rail, roughness: 0.7 });
     const posts = [];
@@ -1327,7 +1366,7 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
 
   // the ground outside (or the carpet indoors)
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), groundMaterial(S.ground));
-  ground.rotation.x = -Math.PI / 2; ground.position.y = S.deck ? -5.2 : -4.5;
+  ground.rotation.x = -Math.PI / 2; ground.position.y = S.groundY ?? (S.deck ? -5.2 : -4.5);
   ground.receiveShadow = !S.deck;
   scene.add(ground);
   if (S.sea) { // the sea beyond the beach
@@ -1381,10 +1420,13 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
       g.attributes.position.needsUpdate = true;
     });
   }
+  // props, backdrop, things that move and little events for this scene
+  const life = buildScenery({ world, group: scene, preset: SCENES[preset] ? preset : 'terrace', glow: glowTexture(), ground, R });
+  updaters.push((dt, t) => life.update(dt, t));
   mergeStatic(scene);
   world.add(scene);
   let time = 0;
-  return { sun, hemi, update(dt) { time += dt; for (const u of updaters) u(dt, time); } };
+  return { sun, hemi, update(dt) { time += dt; for (const u of updaters) u(dt, time); }, event: () => life.event() };
 }
 
 // ---------- card decks lying on the table ----------

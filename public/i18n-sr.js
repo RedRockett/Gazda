@@ -1,6 +1,14 @@
 // Serbian (Latin) translations. Keys are the English text exactly as the game shows it.
 // Cyrillic is produced from these automatically (see i18n.js).
 export const SR = {
+"Auto end turn": "Automatski kraj poteza",
+"When your move is done, the turn passes after 3 seconds (tap Wait to build or trade first)": "Kad završiš potez, red prelazi na sledećeg posle 3 sekunde (dodirni Čekaj da prvo gradiš ili trguješ)",
+"✋ Wait": "✋ Čekaj",
+"🛶 River splav": "🛶 Splav na reci",
+"🏡 Village": "🏡 Selo",
+"🌃 Rooftop": "🌃 Krov zgrade",
+"Forget this room": "Zaboravi ovu sobu",
+"Connecting… this can take up to a minute if the server was asleep.": "Povezivanje… može potrajati do jednog minuta ako je server spavao.",
 "Full screen": "Ceo ekran",
 "Exit full screen": "Izađi iz celog ekrana",
 "Full screen is not available here.": "Ceo ekran ovde nije dostupan.",
@@ -594,6 +602,9 @@ export const SR = {
 
 // Text with names or amounts in it: English template ({} = a value) → Serbian ({1}, {2}… = those values).
 export const SR_PATTERNS = [
+["Ending your turn in {}…", "Potez se završava za {1}…"],
+["↩ Return to room {}", "↩ Vrati se u sobu {1}"],
+["Your seat in room {} is no longer there.", "Tvoje mesto u sobi {1} više ne postoji."],
 ["{} (you)", "{1} (ti)"],
 [
 "{} din",

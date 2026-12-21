@@ -30,7 +30,7 @@ const diceOverlay = new DiceOverlay();
 
 // ---------- settings (kept in this browser) ----------
 const SETTINGS_KEY = 'gazda.settings';
-const settings = { sound: true, dice: 'full', quality: 'high', life: true, follow: true, autoCam: true, sfxVolume: 0.7 };
+const settings = { sound: true, dice: 'full', quality: 'high', life: true, follow: true, autoCam: true, autoEnd: true, sfxVolume: 0.7 };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch { /* defaults */ }
 function saveSettings() {
   try {
@@ -54,8 +54,10 @@ let pendingRender = false;
 let turnDeadline = 0; // turn timer (match option), in local performance.now() time
 let winnerShown = false;
 
-// Session survives page reloads in this tab (so you can rejoin), but each tab is its own player.
-const SESSION_KEY = 'gazda.session';
+// Your seat in a room. It's kept for this tab and, for 12 hours, for this browser too: phones often
+// close a tab in the background when you switch apps, and the copy lets you walk straight back in.
+// (To play two players on one device, use a private window for the second one.)
+const SESSION_KEY = 'gazda.session', LAST_KEY = 'gazda.lastGame', LAST_MAX_AGE = 12 * 3600e3;
 // Browser storage can be missing or blocked (private mode, embedded pages), so never let it crash the game.
 const store = (kind) => ({
   get(k) { try { return window[kind].getItem(k); } catch { return null; } },
@@ -64,9 +66,24 @@ const store = (kind) => ({
 });
 const local = store('localStorage'), session = store('sessionStorage');
 const DEMO = !!window.GAZDA_DEMO; // single-player demo build (no server)
-const loadSession = () => { try { return JSON.parse(session.get(SESSION_KEY)); } catch { return null; } };
-const saveSession = (s) => session.set(SESSION_KEY, JSON.stringify(s));
-const clearSession = () => session.del(SESSION_KEY);
+const parse = (v) => { try { return JSON.parse(v); } catch { return null; } };
+function loadSession() {
+  const s = parse(session.get(SESSION_KEY));
+  if (s?.code && s?.secret) return s;
+  const last = parse(local.get(LAST_KEY));
+  if (last?.code && last?.secret && Date.now() - (last.at || 0) < LAST_MAX_AGE) return last;
+  return null;
+}
+function saveSession(s) {
+  session.set(SESSION_KEY, JSON.stringify(s));
+  local.set(LAST_KEY, JSON.stringify({ ...s, at: Date.now() }));
+}
+function clearSession() { session.del(SESSION_KEY); local.del(LAST_KEY); }
+// The last room you were in (kept even if you left it), for the "Return to room" button
+const ROOM_KEY = 'gazda.lastRoom';
+const lastRoom = () => { const r = parse(local.get(ROOM_KEY)); return r?.code && Date.now() - (r.at || 0) < LAST_MAX_AGE ? r : null; };
+const rememberRoom = (code) => local.set(ROOM_KEY, JSON.stringify({ code, at: Date.now() }));
+const forgetRoom = () => local.del(ROOM_KEY);
 const setUrl = (u) => { if (DEMO) return; try { history.replaceState(null, '', u); } catch { /* ignore */ } };
 
 // ---------- utilities ----------
@@ -134,6 +151,7 @@ window.addEventListener('langchange', () => {
   else if (!$('modal').hidden && $('modal-body').querySelector('#help-done')) openHelp();
 });
 renderLangPickers();
+renderRejoin();
 
 function getName(required = true) {
   const n = $('name').value.trim();
@@ -143,16 +161,21 @@ function getName(required = true) {
 }
 
 function joined(res) {
-  if (res.error) { toast(res.error, 'error'); return; }
+  if (res.error) {
+    if (/does not exist|already started/.test(res.error)) { forgetRoom(); renderRejoin(); }
+    toast(res.error, 'error'); return;
+  }
   me = res.you;
   saveSession({ code: res.code, secret: res.secret });
+  rememberRoom(res.code);
   setUrl(`/?room=${res.code}`);
 }
 
 function joinRoom(code) {
   const name = getName(); if (!name) return;
   if (state && state.status !== 'lobby' && mePlayer() && !mePlayer().bankrupt) { toast('Finish or leave your current game first.', 'error'); return; }
-  const go = () => socket.emit('join', { code, name }, joined);
+  const mine = loadSession();
+  const go = () => socket.emit('join', { code, name, secret: mine?.code === code ? mine.secret : undefined }, joined);
   if (state && state.code !== code) {
     send('leave').then(() => { clearSession(); me = null; state = null; go(); });
   } else go();
@@ -184,6 +207,41 @@ function showLobbyJoin() {
   $('lobby').hidden = false; $('game').hidden = true;
   $('lobby-join').hidden = false; $('lobby-room').hidden = true;
   $('lobby').classList.remove('in-room');
+  renderRejoin();
+}
+
+// ---------- "Return to room" ----------
+function renderRejoin() {
+  const el = $('rejoin'); if (!el) return;
+  const seat = loadSession(), room = seat || lastRoom();
+  el.hidden = DEMO || !room || (state && state.code === room.code);
+  if (el.hidden) return;
+  el.innerHTML = `<button id="btn-rejoin" class="rejoin-btn">↩ Return to room ${esc(room.code)}</button>
+    <button id="btn-rejoin-x" class="rejoin-x" title="Forget this room" aria-label="Forget this room">✕</button>`;
+  $('btn-rejoin').onclick = rejoin;
+  $('btn-rejoin-x').onclick = () => { forgetRoom(); clearSession(); renderRejoin(); };
+}
+function rejoinWith(s) {
+  socket.emit('join', { code: s.code, secret: s.secret }, (res) => {
+    if (res.error) { clearSession(); forgetRoom(); setUrl('/'); showLobbyJoin(); toast(res.error, 'error'); return; }
+    me = res.you;
+    saveSession({ code: res.code, secret: res.secret }); // refresh the 12-hour copy
+    rememberRoom(res.code);
+    setUrl(`/?room=${res.code}`);
+  });
+}
+function rejoin() {
+  const seat = loadSession();
+  if (!socket.connected) {
+    // the server may be waking up (free hosting sleeps when idle): connecting rejoins your seat by itself
+    toast('Connecting… this can take up to a minute if the server was asleep.');
+    socket.connect();
+    if (!seat) { const r = lastRoom(); if (r) socket.once('connect', () => joinRoom(r.code)); }
+    return;
+  }
+  if (seat) return rejoinWith(seat);
+  const r = lastRoom();
+  if (r) joinRoom(r.code);
 }
 
 // Friends (online version only: the demo has no server to relay requests)
@@ -274,7 +332,7 @@ const MATCH_OPTIONS = [
   ['auctions', 'Auctions', [[true, 'On'], [false, 'Off (skip)']], 'Off: a street you don\'t buy stays with the bank'],
   ['freeParking', 'Free Parking jackpot', [[true, 'On'], [false, 'Off']], 'taxes and fines pile up; land on Parking to win them'],
   ['doubleGo', 'Land on START', [[true, '400'], [false, '200']], 'landing exactly on START pays double'],
-  ['scene', 'Table &amp; scene', [['terrace', '🌿 Terrace'], ['kafana', '🏮 Kafana night'], ['winter', '❄️ Winter'], ['beach', '🌅 Sunset beach'], ['casino', '🎰 Casino']], 'where the game is played (everyone sees the same scene)'],
+  ['scene', 'Table &amp; scene', [['terrace', '🌿 Terrace'], ['kafana', '🏮 Kafana night'], ['winter', '❄️ Winter'], ['beach', '🌅 Sunset beach'], ['casino', '🎰 Casino'], ['splav', '🛶 River splav'], ['selo', '🏡 Village'], ['rooftop', '🌃 Rooftop']], 'where the game is played (everyone sees the same scene)'],
   ['botLevel', 'Computer players', [['easy', '🙂 Easy'], ['normal', '😐 Normal'], ['hard', '😈 Hard']], 'how well the 🤖 computer players play'],
   ['nomic', 'Nomicopoly <span class="tag-pill ok">⭐ Recommended</span>', [[true, 'On'], [false, 'Off']], 'players change the rules mid-game by voting on new laws'],
   ['turnTimer', 'Turn timer', [[0, 'Off'], [30, '30s'], [60, '60s'], [90, '90s']], 'out of time: the game moves for you'],
@@ -293,6 +351,9 @@ const SCENE_ART = {
   winter: ['linear-gradient(#cdd9e3 0 46%, #eef2f5 46%)', 'radial-gradient(circle, #6a4026 0 60%, #3d2414 61%)'],
   beach: ['linear-gradient(#c46a8d, #f59f6a 28%, #ffd89c 42%, #4aa0c4 46%, #e6cfa3 62%)', 'radial-gradient(circle, #d8c6a8 0 60%, #a8957a 61%)'],
   casino: ['radial-gradient(circle at 15% 30%, #ffcf86 0 3px, transparent 5px), radial-gradient(circle at 85% 30%, #ffcf86 0 3px, transparent 5px), linear-gradient(#2a120f 0 46%, #6e1420 46%)', 'radial-gradient(circle, #1f6b45 0 60%, #4a1f14 61%)'],
+  splav: ['radial-gradient(circle at 20% 40%, #ffe0a0 0 2px, transparent 3px), radial-gradient(circle at 70% 38%, #ffe0a0 0 2px, transparent 3px), linear-gradient(#3a3060, #f0906a 36%, #ffc890 44%, #2b4a66 46%)', 'radial-gradient(circle, #b8743f 0 60%, #8a6a48 61%)'],
+  selo: ['linear-gradient(#9ccbf0 0 40%, #6f9a42 40% 46%, #7d9b62 46%)', 'radial-gradient(circle, #fbf8f1 0 40%, #b8282e 41% 45%, #fbf8f1 46% 60%, #e9e2d4 61%)'],
+  rooftop: ['radial-gradient(circle at 20% 15%, #fff 0 1px, transparent 2px), radial-gradient(circle at 75% 25%, #fff 0 1px, transparent 2px), linear-gradient(#0b1028 0 30%, #26305a 30% 46%, #8d9096 46%)', 'radial-gradient(circle, #34373d 0 60%, #1f2125 61%)'],
 };
 const BOT_ART = { easy: ['🙂', 'Relaxed, makes mistakes'], normal: ['😐', 'Sensible and fair'], hard: ['😈', 'Ruthless deal-maker'] };
 
@@ -411,14 +472,21 @@ for (const [form, input] of [['chat-form', 'chat-in'], ['chat-form-2', 'chat-in-
 // ---------- socket ----------
 socket.on('connect', () => {
   const s = loadSession();
-  if (s) {
-    socket.emit('join', { code: s.code, secret: s.secret }, (res) => {
-      if (res.error) { clearSession(); showLobbyJoin(); toast(res.error, 'error'); return; }
-      me = res.you;
-    });
-  }
+  if (s) rejoinWith(s);
 });
-socket.on('disconnect', () => toast('Connection lost — reconnecting…', 'error'));
+socket.on('disconnect', () => { if (!document.hidden) toast('Connection lost — reconnecting…', 'error'); });
+
+// Phones freeze a page that's in the background, and the connection can look alive while it's dead.
+// Coming back to the page after a few seconds: reconnect for a fresh copy of the game.
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (DEMO) return;
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (!socket.connected) socket.connect();
+  else if (hiddenAt && Date.now() - hiddenAt > 4000) { socket.disconnect(); socket.connect(); }
+  hiddenAt = 0;
+});
+window.addEventListener('pageshow', (e) => { if (e.persisted && !DEMO && !socket.connected) socket.connect(); });
 
 // Balances shown in the player list follow the flying banknotes instead of jumping ahead of them.
 const shownMoney = new Map();
@@ -630,8 +698,10 @@ function renderActions() {
       <button data-deed="${t.pending}">Details</button>
       ${p.money < price ? `<div class="warn">You need ${din(price - p.money)} more. Mortgage something first, or auction it.</div>` : ''}`;
   } else if (t.phase === 'done') {
-    html = `<div class="status">Build, trade, or end your turn. ${timerText()}</div>${debt}
+    const auto = autoEndArmed();
+    html = `<div class="status">${auto ? `<span id="auto-end-text">Ending your turn in ${autoEndSeconds()}…</span>` : 'Build, trade, or end your turn.'} ${timerText()}</div>${debt}
       <button class="primary" data-act="endTurn" ${p.money < 0 ? 'disabled' : ''}>End turn ➜</button>
+      ${auto ? '<button data-act="autoEndWait">✋ Wait</button>' : ''}
       ${canPropose() ? '<button data-act="laws">⚖️ Propose a law</button>' : ''}`;
   } else {
     html = '<div class="status">…</div>';
@@ -640,6 +710,33 @@ function renderActions() {
   if (state.vote && state.turn?.playerId === me) html = '<div class="status">⚖️ Waiting for everyone to vote on the new law…</div>';
   el.innerHTML = html;
 }
+
+// ---------- auto end turn ----------
+// When your move is done (and you owe nothing), the turn passes by itself after 3 seconds.
+// It waits while a window is open or something is still animating; "Wait" keeps the turn for this time.
+const AUTO_END_MS = 3000;
+const autoEnd = { armed: false, at: 0, cancelled: false };
+function myDonePhase() {
+  const t = state?.turn, p = mePlayer();
+  return !!(state?.status === 'playing' && t && t.playerId === me && t.phase === 'done' && p && p.money >= 0 && !p.bankrupt && !state.vote && !state.auction);
+}
+function autoEndArmed() {
+  if (!settings.autoEnd || !myDonePhase()) { autoEnd.armed = false; autoEnd.cancelled = false; return false; }
+  if (!autoEnd.armed) { autoEnd.armed = true; autoEnd.at = performance.now() + AUTO_END_MS; }
+  return !autoEnd.cancelled;
+}
+const autoEndSeconds = () => Math.max(1, Math.ceil((autoEnd.at - performance.now()) / 1000));
+setInterval(() => {
+  // not your finished turn any more: forget this turn's countdown and any "Wait"
+  if (!myDonePhase()) { autoEnd.armed = false; autoEnd.cancelled = false; return; }
+  if (!autoEnd.armed || autoEnd.cancelled || !settings.autoEnd) return;
+  const now = performance.now();
+  // something else is going on: give the player time
+  if (!$('modal').hidden || scene?.animating || $('side').classList.contains('open')) { autoEnd.at = Math.max(autoEnd.at, now + 1500); }
+  const txt = $('auto-end-text');
+  if (txt) txt.textContent = `Ending your turn in ${autoEndSeconds()}…`;
+  if (now >= autoEnd.at) { autoEnd.armed = false; send('endTurn'); }
+}, 250);
 
 $('actions').addEventListener('mouseover', (e) => {
   const b = e.target.closest('.mv');
@@ -651,6 +748,7 @@ $('actions').addEventListener('click', async (e) => {
   if (!b) return;
   if (b.dataset.deed) return showDeed(Number(b.dataset.deed));
   const act = b.dataset.act;
+  if (act === 'autoEndWait') { autoEnd.cancelled = true; renderActions(); return; }
   if (!act) return;
   if (act === 'laws') return openLaws();
   if (act === 'move') return send('move', { option: Number(b.dataset.opt) });
@@ -1092,6 +1190,7 @@ const SETTING_ROWS = [
   ['follow', 'Follow camera', [[true, 'On'], [false, 'Off']], 'Zoom in on a moving piece, then return to your view'],
   ['autoCam', 'Camera auto-return', [[true, 'On'], [false, 'Off']], 'After you move the camera, it glides back to the board view 5 seconds later'],
   ['life', 'City life', [[true, 'On'], [false, 'Off']], 'Cars, birds, boats, plus a blimp, planes and fireworks now and then'],
+  ['autoEnd', 'Auto end turn', [[true, 'On'], [false, 'Off']], 'When your move is done, the turn passes after 3 seconds (tap Wait to build or trade first)'],
 ];
 // Game rules the host can still change during a match
 function matchRulesHtml() {

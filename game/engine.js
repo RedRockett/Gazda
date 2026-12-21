@@ -29,7 +29,7 @@ export const SETTING_CHOICES = {
   doubleGo: [true, false],
   nomic: [true, false],
   botLevel: ['easy', 'normal', 'hard'],
-  scene: ['terrace', 'kafana', 'winter', 'beach', 'casino'],
+  scene: ['terrace', 'kafana', 'winter', 'beach', 'casino', 'splav', 'selo', 'rooftop'],
   turnTimer: [0, 30, 60, 90],
 };
 const BOT_NAMES = ['Jelena', 'Nikola', 'Milica', 'Stefan', 'Ivana', 'Luka', 'Teodora', 'Vuk'];
@@ -179,7 +179,8 @@ export class Game {
   removeFromLobby(p) {
     this.players = this.players.filter((x) => x !== p);
     this.addLog(`${p.name} left.`);
-    if (this.hostId === p.id) this.hostId = this.players[0]?.id ?? null;
+    // hosting passes to a person, never to a computer player; with only computers left, the next person in becomes host
+    if (this.hostId === p.id) this.hostId = this.players.find((x) => !x.bot)?.id ?? null;
   }
 
   setConnected(p, connected) {

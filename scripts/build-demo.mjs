@@ -16,7 +16,7 @@ const copy = (from, to = from) => {
   fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
   fs.copyFileSync(path.join(root, from), path.join(out, to));
 };
-for (const f of ['main.js', 'scene.js', 'world.js', 'dice.js', 'icons.js', 'friends.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
+for (const f of ['main.js', 'scene.js', 'world.js', 'scenery.js', 'dice.js', 'icons.js', 'friends.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
 copy('shared/board.js');
 copy('shared/laws.js');
 copy('game/engine.js');

@@ -551,9 +551,11 @@ export class BoardScene {
     const W = window.innerWidth, H = window.innerHeight;
     const game = document.getElementById('game');
     const el = (id) => document.getElementById(id);
-    if (H <= 520 && W > H) { // phone in landscape: players on the left, buttons + actions on the right
+    if (H <= 520 && W > H) {
+      // phone in landscape: the board gets the whole height and the width up to the button column;
+      // the small money panel and the action pop-up float over the table at the corners
       const pl = el('players');
-      return { left: (pl?.offsetWidth || 120) + 16, right: 64 + 214, top: 0, bottom: 0 };
+      return { left: Math.round((pl?.offsetWidth || 100) * 0.35), right: 60, top: 0, bottom: 0 };
     }
     if (W > 860) { // desktop / tablet
       // the right column holds the properties panel and the action pop-up under it
@@ -591,7 +593,8 @@ export class BoardScene {
   defaultPose() {
     const a = this.freeArea();
     const aspect = a.freeW / a.freeH;
-    const dir = (aspect < 1 ? new THREE.Vector3(0, 0.95, 0.3) : aspect < 1.25 ? new THREE.Vector3(0, 0.9, 0.45) : new THREE.Vector3(0, 0.8, 0.6)).normalize();
+    // portrait looks almost straight down; very wide screens (phones in landscape) get a lower, more tilted view
+    const dir = (aspect < 1 ? new THREE.Vector3(0, 0.95, 0.3) : aspect < 1.25 ? new THREE.Vector3(0, 0.9, 0.45) : aspect < 1.8 ? new THREE.Vector3(0, 0.8, 0.6) : new THREE.Vector3(0, 0.74, 0.67)).normalize();
     // the board (13.4 units with a little margin) must fit both the free width and, seen at this tilt, the free height
     const dist = this.fitBoard(dir, 0.3);
     return { pos: dir.multiplyScalar(dist).add(new THREE.Vector3(0, 0, 0.3)), target: new THREE.Vector3(0, 0, 0.3), dist };
@@ -778,9 +781,14 @@ export class BoardScene {
       if (t >= 1) { tw.done(); return false; }
       return true;
     });
+    // the scene around the table has its own little events (a cat, a skier, a jackpot…)
+    if (this.lifeOn && this.env?.event && now > (this.nextSceneLife ??= now + 9000)) {
+      if (!this.cardsUp && !this.follow && this.state?.status === 'playing') { this.env.event(); this.nextSceneLife = now + 20000 + Math.random() * 20000; }
+      else this.nextSceneLife = now + 3000;
+    }
     if (this.lifeOn && now > this.nextAmbient) {
       // only when nothing else is going on
-      if (!this.animating && !this.follow && this.state?.status === 'playing') {
+      if (!this.animating && !this.follow && !this.cardsUp && this.state?.status === 'playing') {
         this.nextAmbient = now + 45000 + Math.random() * 40000;
         this.ambientEvent();
       } else this.nextAmbient = now + 4000;
@@ -818,7 +826,8 @@ export class BoardScene {
     // back (phones in portrait) a tiny near plane makes them flicker. Move the near plane out with distance.
     const near = Math.min(3, Math.max(0.2, this.camera.position.distanceTo(this.controls.target) * 0.07));
     if (Math.abs(near - this.camera.near) > this.camera.near * 0.05) { this.camera.near = near; this.camera.updateProjectionMatrix(); }
-    this.renderer.render(this.scene, this.camera);
+    if (this.cardsUp > 0) this.renderWithCardOnTop();
+    else this.renderer.render(this.scene, this.camera);
   }
 
   // Only on genuinely slow devices: if frames stay well below 30 per second for several seconds,
@@ -1162,15 +1171,38 @@ export class BoardScene {
   }
 
   // Lift the top card of a deck, fly it above the city facing the players, then put it back.
+  // While a Šansa / Opštinska kasa card is shown it is drawn in a second pass on top of everything,
+  // so the 3D city, the blimp, clouds, drones or a piece can never hide it.
+  renderWithCardOnTop() {
+    const r = this.renderer, cam = this.camera, CARD = 1;
+    if (!this.overlayLights) {
+      this.overlayLights = [];
+      this.scene.traverse((o) => { if (o.isLight) { o.layers.enable(CARD); this.overlayLights.push(o); } });
+    }
+    cam.layers.set(0);
+    r.render(this.scene, cam);
+    const bg = this.scene.background, auto = r.autoClear;
+    this.scene.background = null; r.autoClear = false;
+    r.clearDepth();
+    cam.layers.set(CARD);
+    r.render(this.scene, cam);
+    cam.layers.set(0);
+    this.scene.background = bg; r.autoClear = auto;
+  }
+
   async flipCard(kind, text = '') {
     const deck = this.decks?.[kind];
-    if (!deck || deck.busy) return;
+    if (!deck) return;
+    // a second card from the same deck waits for the first one to go back, instead of being skipped
+    for (let i = 0; deck.busy && i < 100; i++) await sleep(100);
     deck.busy = true;
     deck.front.map?.dispose();
     deck.front.map = cardFront(kind, text);
     deck.front.needsUpdate = true;
     const c = deck.card;
     const home = c.position.clone();
+    this.cardsUp = (this.cardsUp || 0) + 1;
+    c.traverse((o) => o.layers.set(1)); // drawn on top while it's up
     const target = deck.group.worldToLocal(new THREE.Vector3(kind === 'chance' ? -1.2 : 1.2, 3.2, -0.6));
     const face = -(Math.PI - 0.75);
     // the camera glides over and frames the card while it's shown, then goes back to the player's view
@@ -1191,6 +1223,8 @@ export class BoardScene {
     if (shot && this.follow?.mesh === c) { this.follow.shot = null; if (!this.animating) this.endFollow(); }
     await this.tween(600, go(target, home, face, 0, 1.7, 1));
     c.position.copy(home);
+    c.traverse((o) => o.layers.set(0));
+    this.cardsUp = Math.max(0, this.cardsUp - 1);
     deck.busy = false;
   }
 

@@ -204,6 +204,8 @@ io.on('connection', (socket) => {
       reply(cb, { code, you: existing.id, secret: existing.secret });
       return game.flush();
     }
+    // coming back to a seat that no longer exists (removed by the host…): don't quietly add a new player
+    if (secret && !name) return reply(cb, { error: `Your seat in room ${code} is no longer there.` });
     const { player, error } = game.addPlayer(name);
     if (error) return reply(cb, { error });
     attach(socket, game, player);

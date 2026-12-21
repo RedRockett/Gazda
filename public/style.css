@@ -469,7 +469,7 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
 #lobby { background: #3a2c52; }
 #lobby-bg { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
 #lobby-bg svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-#lobby > *:not(#lobby-bg) { position: relative; z-index: 1; }
+#lobby > *:not(#lobby-bg):not(.music-fab) { position: relative; z-index: 1; }
 #lobby > .music-fab { position: fixed; z-index: 5; }
 #lobby-bg .win { opacity: .9; }
 #lobby-bg .win.tw { animation: bdTwinkle 5s ease-in-out infinite; }
@@ -645,3 +645,18 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
 .fs-btn svg { display: block; }
 #lobby > .fs-fab { bottom: 18px; right: 74px; top: auto; left: auto; transform: none; padding: 8px 12px; }
 #topbar .fs-btn { min-width: 44px; }
+
+/* ===== "Return to room" on the home page ===== */
+.rejoin { display: flex; gap: 8px; margin: 4px 0 12px; }
+.rejoin[hidden] { display: none; }
+.rejoin-btn { flex: 1; font-size: 1.05rem; font-weight: 700; padding: 12px; border: 2px solid var(--gold, #e2b23c); background: #fff4dc; animation: rejoinGlow 2.4s ease-in-out infinite; }
+.rejoin-x { flex: none; width: 46px; padding: 0; color: var(--muted); }
+@keyframes rejoinGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(226, 178, 60, .0); } 50% { box-shadow: 0 0 0 5px rgba(226, 178, 60, .28); } }
+/* short landscape phones: the right-hand button column always fits the screen height */
+@media (max-height: 520px) and (orientation: landscape) {
+  #topbar button { height: min(40px, calc((100vh - 16px) / 8 - 5px)); width: 44px; font-size: .95rem; }
+}
+/* eight scenes: two rows of four */
+.tiles.scenes { grid-template-columns: repeat(4, 1fr); }
+/* eight scenes: two rows of four */
+.tiles.scenes { grid-template-columns: repeat(4, 1fr); }
