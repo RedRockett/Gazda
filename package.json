@@ -1,0 +1,23 @@
+{
+  "name": "gazda",
+  "version": "1.0.0",
+  "description": "GAZDA - a 3D multiplayer property-trading board game for the browser, set in Serbia",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/fuzz.js",
+    "build-demo": "node scripts/build-demo.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.2",
+    "@fontsource/oswald": "^5.3.1",
+    "express": "^4.21.2",
+    "qrcode-generator": "^2.0.4",
+    "socket.io": "^4.8.1",
+    "three": "^0.170.0"
+  }
+}

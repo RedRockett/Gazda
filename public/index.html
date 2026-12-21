@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%F0%9F%8E%B2%3C/text%3E%3C/svg%3E" />
+  <title>GAZDA — 3D board game</title>
+  <link rel="stylesheet" href="/vendor/fonts/oswald/500.css" />
+  <link rel="stylesheet" href="/vendor/fonts/oswald/600.css" />
+  <link rel="stylesheet" href="/vendor/fonts/oswald/700.css" />
+  <link rel="stylesheet" href="/vendor/fonts/inter/400.css" />
+  <link rel="stylesheet" href="/vendor/fonts/inter/500.css" />
+  <link rel="stylesheet" href="/vendor/fonts/inter/600.css" />
+  <link rel="stylesheet" href="/vendor/fonts/inter/700.css" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "/vendor/three/build/three.module.js",
+        "three/addons/": "/vendor/three/examples/jsm/",
+        "qrcode": "/vendor/qrcode/qrcode.mjs"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- ===== Lobby ===== -->
+  <section id="lobby" class="screen">
+    <div id="lobby-bg" aria-hidden="true"></div>
+    <!-- Home: name, create / join, friends -->
+    <div class="card lobby-card" id="lobby-join">
+      <h1 class="logo">GAZDA</h1>
+      <div class="tricolor"></div>
+      <div class="edition">Beogradsko izdanje</div>
+      <p class="tag">Buy streets from Pirot to Beograd na vodi. Build. Collect rent. Bankrupt your friends.</p>
+      <label>Your name <input id="name" maxlength="16" placeholder="e.g. Marko" autocomplete="nickname" /></label>
+      <button id="btn-create" class="primary big">Create a new room</button>
+      <div class="or"><span>or join a friend</span></div>
+      <div class="row">
+        <input id="code" maxlength="5" placeholder="ROOM CODE" autocomplete="off" aria-label="Room code" />
+        <button id="btn-join">Join</button>
+      </div>
+      <div class="features" aria-label="Features">
+        <span>🏙️ 3D Belgrade</span><span>⚖️ Nomicopoly</span><span>👥 Online rooms</span><span>🤖 Easy–Hard bots</span>
+      </div>
+      <div class="home-friends">
+        <span>Your friend code <strong id="my-code">······</strong></span>
+        <button id="btn-friends">👥 Friends <span class="req-badge" hidden></span></button>
+      </div>
+    </div>
+
+    <button id="btn-music-lobby" class="music-fab" title="Music">🎵<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+
+    <!-- Pre-match room -->
+    <div id="lobby-room" class="room" hidden>
+      <header class="card room-head">
+        <div class="room-brand"><span class="logo small">GAZDA</span><div class="tricolor"></div></div>
+        <div class="room-code">Room <strong id="room-code"></strong></div>
+        <div class="room-head-actions">
+          <button id="btn-friends-2" class="friends-btn">👥 Friends <span class="req-badge" hidden></span></button>
+          <button id="btn-leave" class="ghost">Leave room</button>
+        </div>
+      </header>
+      <div class="room-grid">
+        <section class="card room-col">
+          <h3>Players <small id="seat-count"></small></h3>
+          <ul id="lobby-players" class="plist"></ul>
+          <button id="btn-add-bot" class="add-bot">🤖 Add computer player</button>
+          <div id="picker"></div>
+          <div class="ready-row">
+            <button id="btn-ready" class="big">I'm ready</button>
+            <button id="btn-start" class="primary big">Start game</button>
+            <p id="wait-host" class="hint"></p>
+          </div>
+        </section>
+        <section class="card room-col">
+          <h3>Match options <small id="opt-note"></small></h3>
+          <div id="match-options" class="settings"></div>
+          <div id="invite-section">
+            <h3>Invite friends</h3>
+            <div id="invite"></div>
+          </div>
+          <h3>Chat</h3>
+          <div id="chat-log" class="chat" aria-live="polite"></div>
+          <form id="chat-form" class="row chat-form"><input id="chat-in" maxlength="200" placeholder="Say something…" autocomplete="off" aria-label="Chat message" /><button>Send</button></form>
+        </section>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Game ===== -->
+  <section id="game" class="screen" hidden>
+    <div id="view"></div>
+
+    <div id="players" class="panel"></div>
+
+    <div id="topbar">
+      <button id="btn-menu" title="Menu (Esc)">☰<span class="lbl"> Menu</span></button>
+      <button id="btn-trade" title="Propose a trade">🤝<span class="lbl"> Trade</span></button>
+      <button id="btn-laws" title="Laws (Nomicopoly)" hidden>⚖️<span class="lbl"> Laws</span><span class="req-badge" hidden>!</span></button>
+      <button id="btn-sound" title="Sound on/off">🔊</button>
+      <button id="btn-music" title="Music">🎵<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <button id="btn-view" title="Reset camera">🎥<span class="lbl"> View</span></button>
+      <button id="btn-side" title="Log and properties">📋</button>
+    </div>
+
+    <aside id="side" class="panel">
+      <div class="tabs">
+        <button data-tab="mine" class="on">My properties</button>
+        <button data-tab="log">Game log</button>
+        <button data-tab="chat">Chat <span id="chat-badge" class="req-badge" hidden></span></button>
+      </div>
+      <div id="tab-mine" class="tab"></div>
+      <div id="tab-log" class="tab" hidden></div>
+      <div id="tab-chat" class="tab" hidden>
+        <div id="chat-log-2" class="chat"></div>
+        <form id="chat-form-2" class="row chat-form"><input id="chat-in-2" maxlength="200" placeholder="Say something…" autocomplete="off" aria-label="Chat message" /><button>Send</button></form>
+      </div>
+    </aside>
+
+    <div id="auction" class="panel" hidden></div>
+    <div id="vote" class="panel" hidden></div>
+    <div id="trade-banner" class="panel" hidden></div>
+    <div id="actions" class="panel"></div>
+  </section>
+
+  <div id="modal" class="overlay" hidden><div class="card modal-card" id="modal-body"></div></div>
+  <div id="cardpop" hidden></div>
+  <div id="toasts"></div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script type="module" src="/main.js"></script>
+</body>
+</html>

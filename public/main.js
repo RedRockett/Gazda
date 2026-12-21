@@ -1,0 +1,1205 @@
+// GAZDA browser client: lobby, HUD and talking to the server.
+import { BoardScene, tokenPreview } from './scene.js';
+import { DiceOverlay } from './dice.js';
+import { initFriends } from './friends.js';
+import { mountBackdrop } from './backdrop.js';
+import { setSfxVolume, sfx } from './sfx.js';
+import { MusicPlayer, TRACKS } from './music.js';
+import { LAWS, LAW_GROUPS, LAW_BY_KEY, lawText, startingLaws } from '/shared/laws.js';
+import { TILES, GROUPS, GROUP_TILES, RULES, OWNABLE, PLAYER_COLORS, PLAYER_TOKENS, PIECE_NAMES, mortgageValue, unmortgageCost } from '/shared/board.js';
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const din = (n) => `${n} ${RULES.currency}`;
+// A player's colour as text on the cream UI: very light colours (white) become a readable grey
+function ink(hex = '#888') {
+  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
+  return 0.299 * r + 0.587 * g + 0.114 * b > 215 ? '#8f8a80' : hex;
+}
+const pieceImg = (p, cls = 'mini') => `<img class="${cls}" src="${tokenPreview(p.token, p.color)}" alt="${PIECE_NAMES[p.token]}" title="${PIECE_NAMES[p.token]}">`;
+
+// Wait (briefly) for the board fonts so the board is printed with them.
+await Promise.race([
+  Promise.all(['500 30px Oswald', '600 30px Oswald', '700 30px Oswald', '400 16px Inter', '500 16px Inter', '700 16px Inter']
+    .map((f) => document.fonts.load(f, 'ŠČĆŽĐšđ abc'))),
+  new Promise((r) => setTimeout(r, 2500)),
+]).catch(() => {});
+
+const diceOverlay = new DiceOverlay();
+
+// ---------- settings (kept in this browser) ----------
+const SETTINGS_KEY = 'gazda.settings';
+const settings = { sound: true, dice: 'full', quality: 'high', life: true, follow: true, autoCam: true, sfxVolume: 0.7 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch { /* defaults */ }
+function saveSettings() {
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    localStorage.setItem('gazda.sound', settings.sound ? 'on' : 'off'); // read by the dice sound
+  } catch { /* storage blocked: settings last for this visit */ }
+  applySettings();
+}
+function applySettings() {
+  setSfxVolume(settings.sfxVolume);
+  if (scene) { scene.setQuality(settings.quality); scene.city.setLife(settings.life); scene.lifeOn = settings.life; scene.autoReturn = settings.autoCam; scene.followEnabled = settings.follow; }
+  const b = document.getElementById('btn-sound');
+  if (b) b.textContent = settings.sound ? '🔊' : '🔇';
+}
+const socket = io();
+let state = null;
+let me = null; // my player id
+let scene = null;
+let auctionDeadline = 0;
+let pendingRender = false;
+let turnDeadline = 0; // turn timer (match option), in local performance.now() time
+let winnerShown = false;
+
+// Session survives page reloads in this tab (so you can rejoin), but each tab is its own player.
+const SESSION_KEY = 'gazda.session';
+// Browser storage can be missing or blocked (private mode, embedded pages), so never let it crash the game.
+const store = (kind) => ({
+  get(k) { try { return window[kind].getItem(k); } catch { return null; } },
+  set(k, v) { try { window[kind].setItem(k, v); } catch { /* ignore */ } },
+  del(k) { try { window[kind].removeItem(k); } catch { /* ignore */ } },
+});
+const local = store('localStorage'), session = store('sessionStorage');
+const DEMO = !!window.GAZDA_DEMO; // single-player demo build (no server)
+const loadSession = () => { try { return JSON.parse(session.get(SESSION_KEY)); } catch { return null; } };
+const saveSession = (s) => session.set(SESSION_KEY, JSON.stringify(s));
+const clearSession = () => session.del(SESSION_KEY);
+const setUrl = (u) => { if (DEMO) return; try { history.replaceState(null, '', u); } catch { /* ignore */ } };
+
+// ---------- utilities ----------
+function toast(msg, kind = '') {
+  const el = document.createElement('div');
+  el.className = `toast ${kind}`;
+  el.textContent = msg;
+  $('toasts').appendChild(el);
+  setTimeout(() => el.remove(), kind === 'error' ? 4500 : 3000);
+}
+
+function send(type, extra = {}) {
+  return new Promise((resolve) => {
+    socket.emit('action', { type, ...extra }, (res) => {
+      if (res?.error) toast(res.error, 'error');
+      resolve(res || {});
+    });
+  });
+}
+
+const player = (id) => state?.players.find((p) => p.id === id);
+const mePlayer = () => player(me);
+const myTurn = () => state?.status === 'playing' && state.turn?.playerId === me;
+
+function openModal(html) {
+  $('modal-body').innerHTML = html;
+  $('modal').hidden = false;
+}
+function askConfirm(text, yes = 'Yes') {
+  return new Promise((resolve) => {
+    openModal(`<h2>Are you sure?</h2><p>${esc(text)}</p>
+      <div class="modal-actions"><button id="cf-no">Cancel</button><button class="danger" id="cf-yes">${esc(yes)}</button></div>`);
+    $('cf-no').onclick = () => { closeModal(); resolve(false); };
+    $('cf-yes').onclick = () => { closeModal(); resolve(true); };
+  });
+}
+function closeModal() { $('modal').hidden = true; $('modal-body').innerHTML = ''; }
+$('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
+
+// ---------- lobby ----------
+const params = new URLSearchParams(location.search);
+$('code').value = (params.get('room') || '').toUpperCase();
+$('name').value = local.get('gazda.name') || '';
+
+mountBackdrop($('lobby-bg'));
+
+function getName(required = true) {
+  const n = $('name').value.trim();
+  if (!n && required) { toast('Type your name first.', 'error'); $('name').focus(); return null; }
+  if (n) local.set('gazda.name', n);
+  return n;
+}
+
+function joined(res) {
+  if (res.error) { toast(res.error, 'error'); return; }
+  me = res.you;
+  saveSession({ code: res.code, secret: res.secret });
+  setUrl(`/?room=${res.code}`);
+}
+
+function joinRoom(code) {
+  const name = getName(); if (!name) return;
+  if (state && state.status !== 'lobby' && mePlayer() && !mePlayer().bankrupt) { toast('Finish or leave your current game first.', 'error'); return; }
+  const go = () => socket.emit('join', { code, name }, joined);
+  if (state && state.code !== code) {
+    send('leave').then(() => { clearSession(); me = null; state = null; go(); });
+  } else go();
+}
+
+$('btn-create').onclick = () => {
+  const name = getName(); if (!name) return;
+  socket.emit('create', { name }, joined);
+};
+$('btn-join').onclick = () => {
+  const code = $('code').value.trim().toUpperCase();
+  if (code.length !== 5) { toast('Room codes have 5 characters.', 'error'); return; }
+  joinRoom(code);
+};
+$('code').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('btn-join').click(); });
+$('name').addEventListener('keydown', (e) => { if (e.key === 'Enter') ($('code').value ? $('btn-join') : $('btn-create')).click(); });
+$('name').addEventListener('change', () => { getName(false); friends?.rename(); });
+$('btn-start').onclick = () => send('start');
+$('btn-ready').onclick = () => send('ready', { ready: !mePlayer()?.ready });
+$('btn-add-bot').onclick = () => send('addBot');
+$('btn-leave').onclick = async () => {
+  await send('leave');
+  clearSession(); me = null; state = null;
+  setUrl('/');
+  showLobbyJoin();
+};
+
+function showLobbyJoin() {
+  $('lobby').hidden = false; $('game').hidden = true;
+  $('lobby-join').hidden = false; $('lobby-room').hidden = true;
+  $('lobby').classList.remove('in-room');
+}
+
+// Friends (online version only: the demo has no server to relay requests)
+const friends = DEMO ? null : initFriends(socket, {
+  toast, openModal, closeModal, esc, getName, joinRoom,
+  currentRoom: () => (state?.status === 'lobby' ? state.code : null),
+  inLobby: () => state?.status === 'lobby',
+});
+if (friends) {
+  $('my-code').textContent = friends.code();
+  $('btn-friends').onclick = () => friends.open();
+  $('btn-friends-2').onclick = () => friends.open();
+  friends.onChange(() => { if (state?.status === 'lobby') renderInviteFriends(); });
+}
+
+function renderLobby() {
+  $('lobby').hidden = false; $('game').hidden = true;
+  $('lobby-join').hidden = true; $('lobby-room').hidden = false;
+  $('lobby').classList.add('in-room');
+  $('room-code').textContent = state.code;
+  const host = state.hostId === me;
+  const meP = mePlayer();
+  const max = state.settings.maxPlayers;
+  $('seat-count').textContent = `${state.players.length} / ${max}`;
+  $('lobby-players').innerHTML = state.players.map((p) => {
+    const badge = p.bot ? '<span class="tag-pill bot">🤖 Computer</span>'
+      : p.id === state.hostId ? '<span class="tag-pill host">👑 Host</span>'
+      : p.ready ? '<span class="tag-pill ok">✓ Ready</span>' : '<span class="tag-pill wait">⏳ Not ready</span>';
+    return `<li style="--pc:${p.color}">${pieceImg(p)}
+      <span class="grow">${esc(p.name)} ${p.id === me ? '<small>(you)</small>' : ''}
+      ${p.connected ? '' : '<small class="hint">offline</small>'}</span>
+      ${badge}
+      ${host && p.id !== me ? `<button data-kick="${p.id}" title="Remove from room">✕</button>` : ''}
+    </li>`;
+  }).join('') + Array.from({ length: Math.max(0, max - state.players.length) }, () => '<li class="empty-seat">Empty seat</li>').join('');
+  $('btn-add-bot').hidden = !host || state.players.length >= max;
+  // ready / start
+  const waiting = state.players.filter((q) => !q.bot && q.id !== state.hostId && !q.ready);
+  $('btn-ready').hidden = host || !meP;
+  if (meP && !host) {
+    $('btn-ready').textContent = meP.ready ? '✓ Ready (tap to undo)' : "I'm ready";
+    $('btn-ready').classList.toggle('primary', !meP.ready);
+  }
+  $('btn-start').hidden = !host;
+  const enough = state.players.length >= RULES.minPlayers;
+  $('btn-start').disabled = !enough || waiting.length > 0;
+  $('btn-start').textContent = !enough ? 'Add a player or a computer player to start'
+    : waiting.length ? `Waiting for ${waiting.map((q) => q.name).join(', ')}…` : `Start game (${state.players.length} players)`;
+  $('wait-host').textContent = host ? '' : (meP?.ready ? `Waiting for ${player(state.hostId)?.name || 'the host'} to start the game…` : 'Choose your piece and colour, then press Ready.');
+  renderPicker();
+  renderMatchOptions();
+  renderInvite();
+  renderChat();
+}
+
+// Choose your piece and colour before the game starts.
+function renderPicker() {
+  const meP = mePlayer();
+  if (!meP) { $('picker').innerHTML = ''; return; }
+  const holder = (key, v) => state.players.find((p) => p[key] === v && p.id !== me);
+  const pieces = PLAYER_TOKENS.map((k) => {
+    const t = holder('token', k);
+    return `<button class="piece ${meP.token === k ? 'on' : ''} ${t ? 'taken' : ''}" data-token="${k}" ${t ? 'disabled' : ''} title="${t ? `Taken by ${esc(t.name)}` : PIECE_NAMES[k]}">
+      <img src="${tokenPreview(k, meP.color)}" alt=""><span>${PIECE_NAMES[k]}</span>${t ? `<small>taken · ${esc(t.name)}</small>` : ''}</button>`;
+  }).join('');
+  const colors = PLAYER_COLORS.filter((c) => !holder('color', c)).map((c) => {
+    return `<button class="swatch ${meP.color === c ? 'on' : ''}" data-color="${c}" style="--c:${c}"
+      title="Choose this colour" aria-label="Colour ${c}"></button>`;
+  }).join('');
+  $('picker').innerHTML = `<div class="pick-title">Choose your piece</div><div class="pieces">${pieces}</div>
+    <div class="pick-title">Choose your colour</div><div class="colors">${colors}</div>`;
+}
+$('picker').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b || b.disabled) return;
+  if (b.dataset.token) send('choose', { token: b.dataset.token });
+  if (b.dataset.color) send('choose', { color: b.dataset.color });
+});
+$('lobby-players').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-kick]')?.dataset.kick;
+  if (id) send('kick', { target: id });
+});
+
+// ---------- match options ----------
+const MATCH_OPTIONS = [
+  ['startMoney', 'Starting money', [[1000, '1000'], [1500, '1500'], [2000, '2000'], [2500, '2500']], 'din each player starts with'],
+  ['maxPlayers', 'Players', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], 'seats in this room'],
+  ['auctions', 'Auctions', [[true, 'On'], [false, 'Off (skip)']], 'Off: a street you don\'t buy stays with the bank'],
+  ['freeParking', 'Free Parking jackpot', [[true, 'On'], [false, 'Off']], 'taxes and fines pile up; land on Parking to win them'],
+  ['doubleGo', 'Land on START', [[true, '400'], [false, '200']], 'landing exactly on START pays double'],
+  ['scene', 'Table &amp; scene', [['terrace', '🌿 Terrace'], ['kafana', '🏮 Kafana night'], ['winter', '❄️ Winter'], ['beach', '🌅 Sunset beach'], ['casino', '🎰 Casino']], 'where the game is played (everyone sees the same scene)'],
+  ['botLevel', 'Computer players', [['easy', '🙂 Easy'], ['normal', '😐 Normal'], ['hard', '😈 Hard']], 'how well the 🤖 computer players play'],
+  ['nomic', 'Nomicopoly <span class="tag-pill ok">⭐ Recommended</span>', [[true, 'On'], [false, 'Off']], 'players change the rules mid-game by voting on new laws'],
+  ['turnTimer', 'Turn timer', [[0, 'Off'], [30, '30s'], [60, '60s'], [90, '90s']], 'out of time: the game moves for you'],
+];
+const OPTION_GROUPS = [
+  ['🎲', 'Game', ['startMoney', 'maxPlayers', 'turnTimer']],
+  ['📜', 'House rules', ['auctions', 'freeParking', 'doubleGo']],
+  ['⚖️', 'Nomicopoly', ['nomic']],
+  ['🤖', 'Computer players', ['botLevel']],
+  ['🏙️', 'Table & scene', ['scene']],
+];
+// little pictures for the scene tiles: [background, table, rim]
+const SCENE_ART = {
+  terrace: ['linear-gradient(#8cc2ee 0 46%, #b99a76 46%)', 'radial-gradient(circle, #b8743f 0 60%, #8a5129 61%)'],
+  kafana: ['radial-gradient(circle at 20% 18%, #fff4d8 0 3px, transparent 4px), linear-gradient(#0e1330 0 46%, #5a4836 46%)', 'repeating-linear-gradient(0deg, rgba(198,40,40,.6) 0 5px, transparent 5px 10px), repeating-linear-gradient(90deg, rgba(198,40,40,.6) 0 5px, #fbf7f0 5px 10px)'],
+  winter: ['linear-gradient(#cdd9e3 0 46%, #eef2f5 46%)', 'radial-gradient(circle, #6a4026 0 60%, #3d2414 61%)'],
+  beach: ['linear-gradient(#c46a8d, #f59f6a 28%, #ffd89c 42%, #4aa0c4 46%, #e6cfa3 62%)', 'radial-gradient(circle, #d8c6a8 0 60%, #a8957a 61%)'],
+  casino: ['radial-gradient(circle at 15% 30%, #ffcf86 0 3px, transparent 5px), radial-gradient(circle at 85% 30%, #ffcf86 0 3px, transparent 5px), linear-gradient(#2a120f 0 46%, #6e1420 46%)', 'radial-gradient(circle, #1f6b45 0 60%, #4a1f14 61%)'],
+};
+const BOT_ART = { easy: ['🙂', 'Relaxed, makes mistakes'], normal: ['😐', 'Sensible and fair'], hard: ['😈', 'Ruthless deal-maker'] };
+
+function renderMatchOptions() {
+  const host = state.hostId === me;
+  $('opt-note').textContent = host ? '' : '(set by the host)';
+  const byKey = Object.fromEntries(MATCH_OPTIONS.map((o) => [o[0], o]));
+  const btn = (key, v, inner, cls = '') => {
+    const tooFew = key === 'maxPlayers' && v < state.players.length;
+    return `<button data-opt="${key}" data-val='${JSON.stringify(v)}' class="${cls} ${state.settings[key] === v ? 'on' : ''}" ${!host || tooFew ? 'disabled' : ''}>${inner}</button>`;
+  };
+  const row = (key) => {
+    const [, label, opts, hint] = byKey[key];
+    if (key === 'scene') {
+      return `<div class="tiles scenes">${opts.map(([v, t]) => btn(key, v, `<span class="art" style="--bg:${SCENE_ART[v][0]};--tb:${SCENE_ART[v][1]}"><i></i></span><span class="tname">${t}</span>`, 'tile')).join('')}</div>`;
+    }
+    if (key === 'botLevel') {
+      return `<div class="tiles bots">${opts.map(([v]) => btn(key, v, `<span class="face">${BOT_ART[v][0]}</span><b>${v[0].toUpperCase() + v.slice(1)}</b><small>${BOT_ART[v][1]}</small>`, 'tile')).join('')}</div>`;
+    }
+    return `<div class="set-row"><div><div class="set-label">${label}</div><div class="hint" style="text-align:left">${hint}</div></div>
+      <div class="seg">${opts.map(([v, t]) => btn(key, v, t)).join('')}</div></div>`;
+  };
+  $('match-options').innerHTML = OPTION_GROUPS.map(([icon, title, keys]) => `
+    <div class="opt-group"><div class="opt-title"><span>${icon}</span>${title}</div>${keys.filter((k) => byKey[k]).map(row).join('')}</div>`).join('') +
+    (host ? '<p class="hint" style="text-align:left">Changing an option asks everyone to press Ready again.</p>' : '');
+}
+$('match-options').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-opt]');
+  if (!b || b.disabled) return;
+  send('settings', { settings: { [b.dataset.opt]: JSON.parse(b.dataset.val) } });
+});
+
+// ---------- invite friends ----------
+let qrFor = null;
+function inviteLink() { return `${location.origin}/?room=${state.code}`; }
+function renderInvite() {
+  if (DEMO) { $('invite-section').hidden = true; return; }
+  if ($('invite').dataset.room === state.code) { renderInviteFriends(); return; }
+  $('invite').dataset.room = state.code;
+  const link = inviteLink();
+  const msg = `Play GAZDA with me! Room ${state.code}: ${link}`;
+  const enc = encodeURIComponent(msg);
+  $('invite').innerHTML = `
+    <div class="invite-grid">
+      <div class="qr" id="qr" aria-label="QR code for the invite link"></div>
+      <div class="invite-main">
+        <div class="row"><input id="invite-link" readonly value="${esc(link)}" aria-label="Invite link" /><button id="copy-link">Copy link</button></div>
+        <div class="share">
+          ${navigator.share ? '<button id="share-native">📤 Share…</button>' : ''}
+          <a class="share-btn wa" href="https://wa.me/?text=${enc}" target="_blank" rel="noopener">WhatsApp</a>
+          <a class="share-btn vb" href="viber://forward?text=${enc}">Viber</a>
+          <a class="share-btn tg" href="https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(`Play GAZDA with me! Room ${state.code}`)}" target="_blank" rel="noopener">Telegram</a>
+          <a class="share-btn" href="mailto:?subject=${encodeURIComponent('Come play GAZDA')}&body=${enc}">Email</a>
+          <a class="share-btn" href="sms:?&body=${enc}">SMS</a>
+        </div>
+        <p class="hint" style="text-align:left">Or tell them the room code <b>${state.code}</b>.</p>
+      </div>
+    </div>
+    <div id="invite-friends"></div>`;
+  $('copy-link').onclick = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Invite link copied!'); } catch { $('invite-link').select(); toast('Select the link and copy it.'); }
+  };
+  if ($('share-native')) $('share-native').onclick = () => navigator.share({ title: 'GAZDA', text: `Play GAZDA with me! Room ${state.code}`, url: link }).catch(() => {});
+  if (qrFor !== state.code) {
+    qrFor = state.code;
+    import('qrcode').then(({ default: qrcode }) => {
+      const qr = qrcode(0, 'M'); qr.addData(link); qr.make();
+      if ($('qr')) $('qr').innerHTML = qr.createSvgTag({ cellSize: 3, margin: 2, scalable: true });
+    }).catch(() => { if ($('qr')) $('qr').hidden = true; });
+  }
+  renderInviteFriends();
+}
+function renderInviteFriends() {
+  const box = $('invite-friends');
+  if (!box || !friends) return;
+  const online = friends.onlineFriends().filter((f) => !state.players.some((p) => p.name === f.name && f.room === state.code));
+  box.innerHTML = `<div class="pick-title">Friends online</div>` + (online.length
+    ? `<ul class="friend-list">${online.map((f) => `<li class="friend"><span class="presence ${f.status}"></span>
+        <span class="grow"><b>${esc(f.name)}</b> <small>${f.status === 'game' ? 'playing a game' : f.status === 'lobby' ? 'in a lobby' : 'online'}</small></span>
+        <button data-invite="${f.pub}">Invite</button></li>`).join('')}</ul>`
+    : `<p class="hint" style="text-align:left">${friends.count() ? 'None of your friends are online right now.' : 'Add friends with 👥 Friends to invite them here in one tap.'}</p>`);
+}
+$('invite').addEventListener('click', (e) => {
+  const pub = e.target.closest('[data-invite]')?.dataset.invite;
+  if (pub) friends?.invite(pub);
+});
+
+// ---------- chat (lobby and in-game) ----------
+let chatSeen = 0;
+function chatHtml() {
+  return (state.chat || []).map((c) => `<p><b style="color:${ink(c.color)}">${esc(c.name)}</b> ${esc(c.text)}</p>`).join('') || '<p class="hint">No messages yet. Say hello!</p>';
+}
+function renderChat() {
+  for (const id of ['chat-log', 'chat-log-2']) {
+    const box = $(id);
+    const atBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 20;
+    box.innerHTML = chatHtml();
+    if (atBottom) box.scrollTop = box.scrollHeight;
+  }
+  const last = state.chat?.at(-1)?.n || 0;
+  const chatOpen = !$('tab-chat').hidden || state.status === 'lobby';
+  if (chatOpen) chatSeen = last;
+  const unread = (state.chat || []).filter((c) => c.n > chatSeen && c.pid !== me).length;
+  $('chat-badge').textContent = unread || ''; $('chat-badge').hidden = !unread;
+}
+for (const [form, input] of [['chat-form', 'chat-in'], ['chat-form-2', 'chat-in-2']]) {
+  $(form).addEventListener('submit', (e) => {
+    e.preventDefault();
+    const text = $(input).value.trim();
+    if (!text) return;
+    send('chat', { text });
+    $(input).value = '';
+  });
+}
+
+// ---------- socket ----------
+socket.on('connect', () => {
+  const s = loadSession();
+  if (s) {
+    socket.emit('join', { code: s.code, secret: s.secret }, (res) => {
+      if (res.error) { clearSession(); showLobbyJoin(); toast(res.error, 'error'); return; }
+      me = res.you;
+    });
+  }
+});
+socket.on('disconnect', () => toast('Connection lost — reconnecting…', 'error'));
+
+// Balances shown in the player list follow the flying banknotes instead of jumping ahead of them.
+const shownMoney = new Map();
+let moneyHeld = false;
+function bumpMoney(pid, delta) {
+  if (!moneyHeld || !shownMoney.has(pid)) return;
+  const from = shownMoney.get(pid), to = from + delta;
+  shownMoney.set(pid, to);
+  const el = document.querySelector(`#players .money[data-pid="${pid}"]`);
+  if (!el) return;
+  const row = el.closest('.pl');
+  row.classList.remove('gain', 'loss'); void row.offsetWidth;
+  row.classList.add(delta > 0 ? 'gain' : 'loss');
+  const t0 = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - t0) / 650);
+    const v = Math.round(from + (to - from) * (1 - (1 - t) ** 3));
+    el.textContent = din(v);
+    el.classList.toggle('neg', v < 0);
+    if (t < 1 && shownMoney.get(pid) === to) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+socket.on('state', ({ state: s, events }) => {
+  const old = state;
+  if (old && old.status === 'playing' && events.some((e) => e.type === 'money')) {
+    if (!moneyHeld) for (const p of old.players) shownMoney.set(p.id, p.money);
+    moneyHeld = true;
+  }
+  state = s;
+  if (s.auction) auctionDeadline = performance.now() + s.auction.remainingMs;
+  if (s.status === 'lobby') { renderLobby(); return; }
+
+  $('lobby').hidden = true; $('game').hidden = false;
+  if (!scene) {
+    scene = new BoardScene($('view'), { scene: s.settings?.scene });
+    scene.onTileClick = (i) => showDeed(i);
+    scene.onMoney = bumpMoney;
+    scene.onCard = (c) => { if (!scene.followEnabled) showCard(c); }; // with the follow camera, the 3D card is framed instead
+    scene.onDice = (e) => {
+      if (settings.dice === 'off') toast(`${player(e.pid)?.name} rolled ${e.dice[0]} + ${e.dice[1]} = ${e.dice[0] + e.dice[1]}`);
+      return diceOverlay.play(e.dice, player(e.pid), '', settings.dice);
+    };
+    applySettings();
+    window.__scene = scene; // handy for debugging in the browser console
+  }
+  for (const e of events) {
+    if (e.type === 'buy' && e.pid !== me) { /* shown in log */ }
+    if (e.type === 'trade') toast('Trade completed.');
+    if (e.type === 'restart') { winnerShown = false; closeModal(); toast('New game started!'); }
+    if (e.type === 'bankrupt') toast(`${player(e.pid)?.name} went bankrupt!`);
+    if (e.type === 'jackpot') toast(`🅿️ ${player(e.pid)?.name} won the Free Parking jackpot: ${din(e.amount)}!`);
+  }
+  // Render parts that never wait for animations right away…
+  turnDeadline = s.turnRemainingMs == null ? 0 : performance.now() + s.turnRemainingMs;
+  renderPlayers(); renderSide(); renderChat(); renderAuction(); renderVote(); renderTradeBanner(); maybeShowIncomingTrade();
+  // …and the action bar + card popups once dice and tokens have finished moving.
+  $('actions').style.visibility = 'hidden';
+  pendingRender = true;
+  scene.update(s, events).then(() => {
+    pendingRender = false;
+    if (!scene.animating) moneyHeld = false;
+    renderPlayers(); renderActions();
+    $('actions').style.visibility = 'visible';
+    if (state.status === 'ended') showWinner();
+  });
+});
+
+// ---------- HUD rendering ----------
+function renderPlayers() {
+  const host = state.hostId === me;
+  const jackpot = state.settings?.freeParking ? `<div class="pot">🅿️ Free Parking jackpot: <b>${din(state.pot)}</b></div>` : '';
+  $('players').innerHTML = jackpot + state.players.map((p) => {
+    const turn = state.turn?.playerId === p.id && state.status === 'playing';
+    if (!moneyHeld || !shownMoney.has(p.id)) shownMoney.set(p.id, p.money);
+    const shown = shownMoney.get(p.id);
+    const badges = [p.inJail ? '🔒 jail' : '', p.jailCards ? `🃏×${p.jailCards}` : '', p.connected ? '' : '📴'].filter(Boolean).join(' ');
+    return `<div class="pl ${turn ? 'turn' : ''} ${p.bankrupt ? 'out' : ''}">
+      ${pieceImg(p)}
+      <span class="name">${esc(p.name)} ${p.id === me ? '<span class="you">(you)</span>' : ''}</span>
+      <span class="badges">${badges}</span>
+      ${host && !p.connected && !p.bankrupt && p.id !== me ? `<button data-kick="${p.id}" title="Remove this offline player">✕</button>` : ''}
+      <span class="money ${shown < 0 ? 'neg' : ''}" data-pid="${p.id}">${p.bankrupt ? '—' : din(shown)}</span>
+    </div>`;
+  }).join('');
+}
+$('players').addEventListener('click', async (e) => {
+  const id = e.target.dataset?.kick;
+  if (id && await askConfirm(`Remove ${player(id)?.name}? Their properties go back to the bank.`, 'Remove')) send('kick', { target: id });
+});
+
+function timerText() {
+  if (!turnDeadline) return '';
+  const s = Math.max(0, Math.ceil((turnDeadline - performance.now()) / 1000));
+  return `<span class="timer-pill ${s <= 10 ? 'low' : ''}" id="turn-timer">⏱ ${s}s</span>`;
+}
+setInterval(() => {
+  const el = document.getElementById('turn-timer');
+  if (!el || !turnDeadline) return;
+  const s = Math.max(0, Math.ceil((turnDeadline - performance.now()) / 1000));
+  el.textContent = `⏱ ${s}s`;
+  el.classList.toggle('low', s <= 10);
+}, 250);
+
+function renderActions() {
+  const el = $('actions');
+  const p = mePlayer();
+  if (!p) { el.innerHTML = ''; return; }
+  if (state.status === 'ended') { el.innerHTML = '<div class="status">Game over.</div>'; return; }
+  if (p.bankrupt) { el.innerHTML = '<div class="status">You are bankrupt — you can keep watching.</div>'; return; }
+  const cur = player(state.turn.playerId);
+  const t = state.turn;
+  let html = '';
+  const debt = p.money < 0 ? `<div class="warn">You owe ${din(-p.money)}. Sell buildings or mortgage property (right panel), or declare bankruptcy.</div>` : '';
+
+  if (!myTurn()) {
+    html = `<div class="status">Waiting for <b>${esc(cur.name)}</b>… ${timerText()}</div>${debt}`;
+    if (p.money < 0) html += '<button class="danger" data-act="bankrupt">Declare bankruptcy</button>';
+    el.innerHTML = html; return;
+  }
+  if (state.auction) { el.innerHTML = '<div class="status">Auction in progress…</div>'; return; }
+
+  if (t.phase === 'move' && t.moveOptions) {
+    // Movement laws: choose how to use the roll. Forward and backward moves are shown in two columns,
+    // each destination as a little title card in its own colour.
+    const [d1, d2] = t.rolled;
+    const card = (o, k) => {
+      const to = (p.pos + o.dir * o.steps + 40) % 40;
+      const look = spaceLook(to);
+      const what = landingNote(to, o.steps, o.dir);
+      // moving forward past START pays the salary on the way
+      if (o.dir > 0 && p.pos + o.steps > 40) what.text += `${what.text ? ' · ' : ''}+${din(law('goSalary'))} at START`;
+      const fwd = o.dir > 0;
+      return `<button class="mv ${fwd ? 'fwd' : 'back'}" data-act="move" data-opt="${k}" data-to="${to}" title="${fwd ? 'Forward' : 'Backwards'} ${o.steps} to ${esc(TILES[to].name)}">
+        <span class="mv-dir">${fwd ? '➜' : '➜'}</span>
+        <span class="mv-steps"><b>${o.steps}</b><small>${o.single ? 'one die' : 'both dice'}</small></span>
+        <span class="mv-dest" style="--band:${look.band}"><span class="mv-band">${look.icon}</span>
+          <span class="mv-name" style="color:${look.ink}">${esc(TILES[to].name)}</span>
+          <span class="mv-what ${what.cls}">${what.text}</span></span>
+      </button>`;
+    };
+    const fwd = t.moveOptions.map((o, k) => [o, k]).filter(([o]) => o.dir > 0);
+    const back = t.moveOptions.map((o, k) => [o, k]).filter(([o]) => o.dir < 0);
+    html = `<div class="status">You rolled <span class="die-chip">${d1}</span> + <span class="die-chip">${d2}</span> — choose your move: ${timerText()}</div>
+      <div class="move-cols ${back.length ? '' : 'single'}">
+        <div class="move-col fwd"><div class="move-head"><span class="hd-arr">➜</span> Forward</div>${fwd.map(([o, k]) => card(o, k)).join('')}</div>
+        ${back.length ? `<div class="move-col back"><div class="move-head"><span class="hd-arr">➜</span> Backwards</div>${back.map(([o, k]) => card(o, k)).join('')}</div>` : ''}
+      </div>` +
+      (law('shortMoveRent') && t.moveOptions.some((o) => o.single) ? '<div class="hint">⚖️ Short-move rent: one-die moves still pay rent on where the full roll would have landed.</div>' : '');
+    el.innerHTML = html; return;
+  }
+  if (t.phase === 'roll') {
+    if (p.inJail) {
+      html = `<div class="status">You're in jail (try ${p.jailTurns + 1} of ${law('jailTurns')}). Roll doubles to get out, or pay.</div>${debt}
+        <button class="primary" data-act="roll" ${p.money < 0 ? 'disabled' : ''}>🎲 Roll for doubles</button>
+        <button data-act="payBail" ${p.money < law('bail') ? 'disabled' : ''}>Pay ${din(law('bail'))}</button>
+        ${p.jailCards ? '<button data-act="useCard">🃏 Use card</button>' : ''}`;
+    } else {
+      html = `<div class="status">${t.again ? 'Doubles! <b>Roll again.</b>' : '<b>Your turn.</b> Roll the dice.'} ${timerText()}</div>${debt}
+        <button class="primary big" style="width:auto" data-act="roll" ${p.money < 0 ? 'disabled' : ''}>🎲 Roll dice</button>
+        ${canPropose() ? '<button data-act="laws">⚖️ Propose a law</button>' : ''}`;
+    }
+  } else if (t.phase === 'buy') {
+    const tile = TILES[t.pending];
+    const price = priceOf(t.pending);
+    html = `<div class="status"><b>${esc(tile.name)}</b> is for sale — ${din(price)} ${timerText()}</div>
+      <button class="primary" data-act="buy" ${p.money < price ? 'disabled' : ''}>Buy for ${din(price)}</button>
+      <button data-act="decline">${state.settings?.auctions === false ? 'Pass' : 'Send to auction'}</button>
+      <button data-deed="${t.pending}">Details</button>
+      ${p.money < price ? `<div class="warn">You need ${din(price - p.money)} more. Mortgage something first, or auction it.</div>` : ''}`;
+  } else if (t.phase === 'done') {
+    html = `<div class="status">Build, trade, or end your turn. ${timerText()}</div>${debt}
+      <button class="primary" data-act="endTurn" ${p.money < 0 ? 'disabled' : ''}>End turn ➜</button>
+      ${canPropose() ? '<button data-act="laws">⚖️ Propose a law</button>' : ''}`;
+  } else {
+    html = '<div class="status">…</div>';
+  }
+  if (p.money < 0) html += '<button class="danger" data-act="bankrupt">Declare bankruptcy</button>';
+  if (state.vote && state.turn?.playerId === me) html = '<div class="status">⚖️ Waiting for everyone to vote on the new law…</div>';
+  el.innerHTML = html;
+}
+
+$('actions').addEventListener('mouseover', (e) => {
+  const b = e.target.closest('.mv');
+  if (b && b.dataset.to !== $('actions').dataset.hover) { $('actions').dataset.hover = b.dataset.to; scene?.flashTile(Number(b.dataset.to)); }
+});
+$('actions').addEventListener('mouseleave', () => { delete $('actions').dataset.hover; });
+$('actions').addEventListener('click', async (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.deed) return showDeed(Number(b.dataset.deed));
+  const act = b.dataset.act;
+  if (!act) return;
+  if (act === 'laws') return openLaws();
+  if (act === 'move') return send('move', { option: Number(b.dataset.opt) });
+  if (act === 'bankrupt' && !(await askConfirm('Declare bankruptcy? You will be out of the game.', 'Declare bankruptcy'))) return;
+  b.disabled = true;
+  await send(act);
+  if (!pendingRender) renderActions();
+});
+
+function buildingsLabel(n) {
+  if (!n) return '';
+  return n === 5 ? '🏨 hotel' : `${'🏠'.repeat(n)}`;
+}
+
+function renderSide() {
+  // Log
+  const log = $('tab-log');
+  const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 20;
+  log.innerHTML = state.log.map((l) => `<p>${esc(l)}</p>`).join('');
+  if (atBottom) log.scrollTop = log.scrollHeight;
+
+  // My properties
+  const mine = state.owners.map((o, i) => (o === me ? i : -1)).filter((i) => i >= 0);
+  const p = mePlayer();
+  if (!mine.length) {
+    $('tab-mine').innerHTML = `<p class="empty">You don't own anything yet.<br>Click any space on the board to see its details.</p>
+      <p class="empty">Bank: ${state.housesLeft} houses · ${state.hotelsLeft} hotels left</p>`;
+    return;
+  }
+  const canManage = state.status === 'playing' && p && !p.bankrupt;
+  $('tab-mine').innerHTML = mine.map((i) => {
+    const t = TILES[i];
+    const color = t.type === 'property' ? GROUPS[t.group].color : '#555';
+    const h = state.houses[i], m = state.mortgaged[i];
+    const isProp = t.type === 'property';
+    const full = isProp && GROUP_TILES[t.group].every((x) => state.owners[x] === me);
+    const kind = isProp ? (full ? 'full set ✓' : `${GROUP_TILES[t.group].filter((x) => state.owners[x] === me).length}/${GROUP_TILES[t.group].length} of set`) : t.type;
+    return `<div class="prop">
+      <div class="top" data-deed="${i}">
+        <span class="chip" style="background:${color}"></span>
+        <span class="pname">${esc(t.name)}</span>
+        ${m ? '<span class="mort">MORTGAGED</span>' : `<span>${buildingsLabel(h)}</span>`}
+      </div>
+      <div class="meta">${kind}</div>
+      ${canManage ? `<div class="btns">
+        ${isProp && (full || law('buildWithoutSet')) && !m && h < 5 ? `<button data-own="build" data-i="${i}">+ ${h === 4 ? 'Hotel' : 'House'} (${houseCost(t.group)})</button>` : ''}
+        ${h ? `<button data-own="sell" data-i="${i}">Sell building (+${Math.round(houseCost(t.group) / 2)})</button>` : ''}
+        ${!m && !h ? `<button data-own="mortgage" data-i="${i}">Mortgage (+${mortgageValue(i)})</button>` : ''}
+        ${m ? `<button data-own="unmortgage" data-i="${i}">Unmortgage (−${unmortgageCost(i)})</button>` : ''}
+      </div>` : ''}
+    </div>`;
+  }).join('') + `<p class="empty">Bank: ${state.housesLeft} houses · ${state.hotelsLeft} hotels left</p>`;
+}
+
+$('tab-mine').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-own]');
+  if (b) { send(b.dataset.own, { tile: Number(b.dataset.i) }); return; }
+  const d = e.target.closest('[data-deed]');
+  if (d) showDeed(Number(d.dataset.deed));
+});
+
+document.querySelectorAll('.tabs button').forEach((b) => {
+  b.onclick = () => {
+    document.querySelectorAll('.tabs button').forEach((x) => x.classList.toggle('on', x === b));
+    for (const t of ['mine', 'log', 'chat']) $(`tab-${t}`).hidden = b.dataset.tab !== t;
+    if (b.dataset.tab === 'log') $('tab-log').scrollTop = $('tab-log').scrollHeight;
+    if (b.dataset.tab === 'chat') { renderChat(); $('chat-log-2').scrollTop = $('chat-log-2').scrollHeight; }
+  };
+});
+$('btn-side').onclick = () => $('side').classList.toggle('open');
+$('btn-view').onclick = () => scene?.resetView();
+$('btn-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); };
+applySettings();
+
+// ---------- deed (tile details) ----------
+function showDeed(i) {
+  const t = TILES[i];
+  scene?.flashTile(i);
+  if (!OWNABLE.has(t.type)) {
+    const info = {
+      go: `Collect ${din(law('goSalary'))} every time you pass here.`,
+      jail: 'If you are just visiting, nothing happens. In jail: roll doubles, pay bail, or use a card.',
+      parking: 'Free parking — just relax.',
+      gotojail: 'Go directly to jail. Do not pass START.',
+      chance: 'Draw a Šansa card.',
+      chest: 'Draw an Opštinska kasa card.',
+      tax: `Pay ${din(Math.round((t.amount * law('taxPct')) / 100))} to the bank.`,
+    }[t.type];
+    openModal(`<h2>${esc(t.name)}</h2><p>${info}</p><div class="modal-actions"><button onclick="document.getElementById('modal').hidden=true">Close</button></div>`);
+    return;
+  }
+  const owner = player(state.owners[i]);
+  let rows = '';
+  if (t.type === 'property') {
+    const g = GROUPS[t.group];
+    rows = `<tr><td>Rent</td><td>${din(rentNow(t.rent[0]))}</td></tr>
+      <tr><td>Rent with full colour set</td><td>${din(rentNow(t.rent[0] * 2))}</td></tr>
+      ${[1, 2, 3, 4].map((h) => `<tr><td>With ${h} house${h > 1 ? 's' : ''}</td><td>${din(rentNow(t.rent[h]))}</td></tr>`).join('')}
+      <tr><td>With hotel</td><td>${din(rentNow(t.rent[5]))}</td></tr>
+      <tr class="sep"><td>House / hotel cost</td><td>${din(houseCost(t.group))}</td></tr>`;
+  } else if (t.type === 'station') {
+    rows = law('stationFlat') ? `<tr><td>Rent (Affordable Transportation Act)</td><td>${din(rentNow(25))}</td></tr>`
+      : [1, 2, 3, 4].map((n) => `<tr><td>Owner has ${n} station${n > 1 ? 's' : ''}</td><td>${din(rentNow(25 * 2 ** (n - 1)))}</td></tr>`).join('');
+  } else {
+    rows = '<tr><td>Owner has 1 utility</td><td>4 × dice</td></tr><tr><td>Owner has both</td><td>10 × dice</td></tr>';
+  }
+  const band = t.type === 'property' ? GROUPS[t.group].color : '#37474f';
+  openModal(`
+    <div class="deed">
+      <div class="band" style="background:${band}"><small>${t.type === 'property' ? 'TITLE DEED' : t.type.toUpperCase()}</small><b>${esc(t.name)}</b></div>
+      <table>
+        <tr><td>Price</td><td>${din(priceOf(i))}${priceOf(i) !== t.price ? ' <small class="hint">⚖️ by law</small>' : ''}</td></tr>
+        ${rows}
+        ${law('rentPct') !== 100 ? `<tr><td colspan="2" class="hint">⚖️ Rents are at ${law('rentPct')}% by law.</td></tr>` : ''}
+        <tr class="sep"><td>Mortgage value</td><td>${din(mortgageValue(i))}</td></tr>
+        <tr><td>Pay off mortgage</td><td>${din(unmortgageCost(i))}</td></tr>
+      </table>
+      <div class="owner">${owner ? `Owner: <span style="color:${ink(owner.color)}">●</span> ${esc(owner.name)}${state.mortgaged[i] ? ' (mortgaged)' : ''}${state.houses[i] ? ` · ${buildingsLabel(state.houses[i])}` : ''}` : 'For sale at the bank'}</div>
+    </div>
+    <div class="modal-actions"><button id="deed-close">Close</button></div>`);
+  $('deed-close').onclick = closeModal;
+}
+
+// ---------- Nomicopoly: laws and votes ----------
+const law = (k) => state?.laws?.[k] ?? startingLaws(state?.settings)[k];
+const priceOf = (i) => Math.round((TILES[i].price * law('propertyPct')) / 100);
+const houseCost = (group) => Math.round((GROUPS[group].house * law('buildPct')) / 100);
+const rentNow = (n) => Math.round((n * law('rentPct')) / 100);
+let voteDeadline = 0;
+
+// How a space looks on a move button: colour band, icon, and readable name colour
+function spaceLook(i) {
+  const t = TILES[i];
+  if (t.type === 'property') { const c = GROUPS[t.group].color; return { band: c, icon: '', ink: ink(c) === '#8f8a80' ? '#5a5248' : shadeHex(c, -0.25) }; }
+  const map = {
+    station: ['#37474f', '🚆'], utility: ['#546e7a', t.icon === 'water' ? '💧' : '⚡'], chance: ['#f39c12', '?'], chest: ['#1e88e5', '🧰'],
+    tax: ['#6d4c41', '💰'], go: ['#c62828', '🏁'], jail: ['#e0a422', '🔒'], parking: ['#43a047', '🅿️'], gotojail: ['#283593', '🚓'],
+  };
+  const [band, icon] = map[t.type] || ['#888', '•'];
+  return { band, icon, ink: '#2b2118' };
+}
+function shadeHex(hex, amt) {
+  const n = parseInt(hex.slice(1), 16);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 + amt))));
+  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+}
+// Rent someone would pay on a space, following the current laws (same rules as the game engine)
+function rentEstimate(i, dice) {
+  const t = TILES[i], owner = state.owners[i];
+  let r = 0;
+  if (t.type === 'property') { const h = state.houses[i]; r = h > 0 ? t.rent[h] : t.rent[0] * (GROUP_TILES[t.group].every((x) => state.owners[x] === owner) ? 2 : 1); }
+  else if (t.type === 'station') r = law('stationFlat') ? 25 : 25 * 2 ** (TILES.filter((x, j) => x.type === 'station' && state.owners[j] === owner).length - 1);
+  else if (t.type === 'utility') r = (TILES.filter((x, j) => x.type === 'utility' && state.owners[j] === owner).length === 2 ? 10 : 4) * dice;
+  r = Math.round((r * law('rentPct')) / 100);
+  return law('rentCap') ? Math.min(r, law('rentCap')) : r;
+}
+// What happens if you stop on a space
+function landingNote(i, dice, dir = 1) {
+  const t = TILES[i], ownerId = state.owners[i], owner = player(ownerId);
+  if (OWNABLE.has(t.type)) {
+    if (!ownerId) return { text: `for sale · ${din(priceOf(i))}`, cls: 'good' };
+    if (ownerId === me) return { text: 'your property', cls: 'mine' };
+    if (state.mortgaged[i]) return { text: `${esc(owner?.name || '')}'s · mortgaged, no rent`, cls: '' };
+    return { text: `rent ${din(rentEstimate(i, dice))} to ${esc(owner?.name || '')}`, cls: 'bad' };
+  }
+  if (t.type === 'tax') return { text: `tax ${din(Math.round((t.amount * law('taxPct')) / 100))}`, cls: 'bad' };
+  if (t.type === 'gotojail') return { text: law('jailOpen') ? 'go to jail!' : 'nothing (prisons abolished)', cls: law('jailOpen') ? 'bad' : '' };
+  if (t.type === 'chance' || t.type === 'chest') return { text: 'draw a card', cls: '' };
+  if (t.type === 'go') return dir > 0 ? { text: `collect ${din(law('goSalary') * (law('doubleGo') ? 2 : 1))}`, cls: 'good' } : { text: 'no salary going backwards', cls: '' };
+  if (t.type === 'parking') return { text: law('freeParking') && state.pot ? `jackpot ${din(state.pot)}` : 'free parking', cls: law('freeParking') && state.pot ? 'good' : '' };
+  if (t.type === 'jail') return { text: law('visitFee') ? `visiting fee ${din(law('visitFee'))}` : 'just visiting', cls: law('visitFee') ? 'bad' : '' };
+  return { text: '', cls: '' };
+}
+
+function renderLawsButton() {
+  const on = !!state?.settings?.nomic && state.status !== 'lobby';
+  $('btn-laws').hidden = !on;
+  $('btn-laws').querySelector('.req-badge').hidden = !(on && state.vote);
+}
+
+function canPropose() {
+  const t = state.turn;
+  return state.settings?.nomic && state.status === 'playing' && t?.playerId === me && !state.vote && !state.auction &&
+    !t.proposed && (mePlayer()?.money ?? 0) >= 0 && !pendingRender;
+}
+
+function openLaws() {
+  const start = startingLaws(state.settings);
+  const can = canPropose();
+  const t = state.turn;
+  const why = !can && state.settings?.nomic ? (state.vote ? 'A vote is under way.' : t?.playerId !== me ? 'You can propose a law on your own turn.' : t?.proposed ? 'You already proposed a law this turn.' : state.auction ? 'Wait for the auction to finish.' : 'Get out of debt first.') : '';
+  openModal(`<div class="laws"><h2>⚖️ The laws of GAZDA</h2>
+    <p class="hint" style="text-align:left">Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with ${esc(lawText('votesNeeded', law('votesNeeded')).toLowerCase())} saying yes${law('lawBonus') ? `, and the proposer earns ${din(law('lawBonus'))}` : ''}. ${can ? '<b>Pick a new value below to propose it.</b>' : esc(why)}</p>
+    <div class="settings">${LAWS.map((l, k) => {
+      const cur = l.act ? undefined : law(l.key), changed = !l.act && cur !== start[l.key];
+      const head = k === 0 || LAWS[k - 1].group !== l.group ? `<h3 class="law-group">${esc(l.group)}</h3>` : '';
+      return `${head}<div class="set-row ${changed ? 'changed' : ''}"><div><div class="set-label">${esc(l.name)}${changed ? ' <span class="tag-pill host">amended</span>' : ''}</div><div class="hint" style="text-align:left">${esc(l.desc)}</div></div>
+        <div class="seg">${l.choices.map((v) => `<button data-law="${l.key}" data-val='${JSON.stringify(v)}' class="${cur === v ? 'on' : ''} ${l.act ? 'act' : ''}" ${can && cur !== v ? '' : 'disabled'}>${l.act ? '📜 ' : ''}${esc(lawText(l.key, v))}</button>`).join('')}</div>
+      </div>`;
+    }).join('')}</div>
+    <h3 class="set-section">Law book</h3>
+    ${state.lawLog?.length ? `<ol class="law-log">${state.lawLog.map((e) => `<li><b>${esc(LAW_BY_KEY[e.law].name)}</b>: ${e.act ? esc(lawText(e.law, e.to)) : `${esc(lawText(e.law, e.from))} → ${esc(lawText(e.law, e.to))}`} <small>proposed by ${esc(e.name || '?')}, passed ${e.yes}–${e.no}</small></li>`).join('')}</ol>` : '<p class="hint" style="text-align:left">No laws changed yet. The game still runs on the original rules.</p>'}
+    <div class="modal-actions"><button class="primary" id="laws-close">Close</button></div></div>`);
+  $('laws-close').onclick = closeModal;
+  $('modal-body').querySelectorAll('[data-law]').forEach((b) => {
+    b.onclick = async () => {
+      if (b.disabled) return;
+      const key = b.dataset.law, value = JSON.parse(b.dataset.val), l = LAW_BY_KEY[key];
+      const q = l.act ? `Propose ${l.name}: ${lawText(key, value)}? It happens once if the vote passes.` : `Propose a new law — ${l.name}: ${lawText(key, law(key))} → ${lawText(key, value)}? Everyone will vote on it.`;
+      if (!(await askConfirm(q, 'Propose'))) { openLaws(); return; }
+      closeModal();
+      send('propose', { law: key, value });
+    };
+  });
+}
+$('btn-laws').onclick = openLaws;
+
+function renderVote() {
+  const v = state?.vote, el = $('vote');
+  renderLawsButton();
+  if (!v) { el.hidden = true; voteDeadline = 0; return; }
+  voteDeadline = performance.now() + v.remainingMs;
+  const l = LAW_BY_KEY[v.law], author = player(v.pid), meP = mePlayer();
+  const yes = Object.values(v.votes).filter(Boolean).length, no = Object.values(v.votes).filter((x) => !x).length;
+  const mine = v.votes[me];
+  const canVote = meP && !meP.bankrupt && mine === undefined;
+  el.hidden = false;
+  el.innerHTML = `<div class="hint">⚖️ ${v.act ? 'ONE-TIME ACT PROPOSED' : 'NEW LAW PROPOSED'}</div>
+    <div class="vote-who"><span style="color:${ink(author?.color)}">●</span> ${esc(author?.name || '')} proposes:</div>
+    <h3>${esc(l.name)}</h3>
+    <div class="vote-change">${v.act ? `<b>${esc(lawText(v.law, v.to))}</b>` : `<span class="old">${esc(lawText(v.law, v.from))}</span> → <b>${esc(lawText(v.law, v.to))}</b>`}</div>
+    <div class="hint">${esc(l.desc)}</div>
+    <div class="vote-tally"><span class="yes">Yes ${yes}</span> · <span class="no">No ${no}</span> · needs ${v.needed} of ${v.voters}</div>
+    <div class="timer"><div id="vote-bar"></div></div>
+    ${canVote ? '<div class="row"><button class="primary" data-vote="yes">👍 Yes</button><button data-vote="no">👎 No</button></div>'
+      : `<div class="hint">${mine === undefined ? 'Waiting for votes…' : `You voted ${mine ? 'yes' : 'no'}. Waiting for the others…`}</div>`}`;
+}
+$('vote').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-vote]');
+  if (b) send('vote', { yes: b.dataset.vote === 'yes' });
+});
+setInterval(() => {
+  const bar = document.getElementById('vote-bar');
+  if (bar && voteDeadline) bar.style.width = `${Math.max(0, (voteDeadline - performance.now()) / 300)}%`;
+}, 200);
+
+// ---------- cards ----------
+let cardTimer = null;
+function showCard(c) {
+  const el = $('cardpop');
+  el.className = c.deck;
+  el.innerHTML = `<h3>${esc(c.title)}</h3><div class="who">${esc(player(c.pid)?.name || '')} drew:</div><p>${esc(c.text)}</p>`;
+  el.hidden = false;
+  clearTimeout(cardTimer);
+  cardTimer = setTimeout(() => { el.hidden = true; }, 5000);
+}
+$('cardpop').onclick = () => { $('cardpop').hidden = true; };
+
+// ---------- auction ----------
+function renderAuction() {
+  const a = state.auction;
+  const el = $('auction');
+  if (!a) { el.hidden = true; return; }
+  const p = mePlayer();
+  const t = TILES[a.tile];
+  const leader = player(a.bidderId);
+  const canBid = p && !p.bankrupt;
+  const quick = [1, 10, 50, 100].map((d) => a.bid + d).filter((v) => p && v <= p.money);
+  el.hidden = false;
+  el.innerHTML = `
+    <div class="hint">AUCTION</div>
+    <h3 data-deed="${a.tile}" style="cursor:pointer">${esc(t.name)} <small class="hint">(list price ${din(priceOf(a.tile))})</small></h3>
+    <div class="bid">${din(a.bid)}</div>
+    <div>${leader ? `Highest bid: <span style="color:${ink(leader.color)}">●</span> ${esc(leader.name)}${leader.id === me ? ' (you)' : ''}` : 'No bids yet'}</div>
+    <div class="timer"><div id="auction-bar"></div></div>
+    ${canBid ? `<div class="row">${quick.map((v) => `<button data-bid="${v}">${v}</button>`).join('')}</div>
+    <div class="row"><input id="bid-in" type="number" min="${a.bid + 1}" max="${p.money}" placeholder="Your bid" style="width:120px" />
+      <button class="primary" id="bid-go">Bid</button></div>
+    <div class="hint">You have ${din(p.money)}. The auction ends a few seconds after the last bid.</div>` : ''}`;
+}
+$('auction').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (e.target.closest('[data-deed]')) return showDeed(Number(e.target.closest('[data-deed]').dataset.deed));
+  if (!b) return;
+  if (b.dataset.bid) send('bid', { amount: Number(b.dataset.bid) });
+  if (b.id === 'bid-go') {
+    const v = Math.floor(Number($('bid-in').value));
+    if (v > 0) send('bid', { amount: v });
+  }
+});
+$('auction').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'bid-in') $('bid-go').click(); });
+setInterval(() => {
+  const bar = $('auction-bar');
+  if (!bar || !state?.auction) return;
+  const left = Math.max(0, auctionDeadline - performance.now());
+  bar.style.width = `${Math.min(100, (left / 15000) * 100)}%`;
+}, 200);
+
+// ---------- trading ----------
+function tradable(pid) {
+  return state.owners.map((o, i) => (o === pid ? i : -1)).filter((i) => {
+    if (i < 0) return false;
+    const t = TILES[i];
+    return !(t.type === 'property' && GROUP_TILES[t.group].some((x) => state.houses[x] > 0));
+  });
+}
+const propLabel = (i) => `${esc(TILES[i].name)}${state.mortgaged[i] ? ' <span class="mort">(M)</span>' : ''}`;
+
+$('btn-trade').onclick = () => {
+  const p = mePlayer();
+  if (!p || p.bankrupt || state.status !== 'playing') return toast('You cannot trade right now.', 'error');
+  if (state.trade) return toast('A trade is already waiting for an answer.', 'error');
+  const others = state.players.filter((q) => q.id !== me && !q.bankrupt);
+  if (!others.length) return;
+  openModal(`<h2>🤝 Propose a trade</h2>
+    <label>Trade with <select id="tr-who">${others.map((q) => `<option value="${q.id}">${esc(q.name)}</option>`).join('')}</select></label>
+    <div class="trade-grid" id="tr-grid"></div>
+    <p class="hint">Properties with buildings in their colour set can't be traded until the buildings are sold.</p>
+    <div class="modal-actions"><button id="tr-cancel">Cancel</button><button class="primary" id="tr-send">Send offer</button></div>`);
+  const fill = () => {
+    const other = player($('tr-who').value);
+    const col = (pid, side, max) => `<div><h4>${side === 'give' ? 'You give' : `${esc(other.name)} gives`}</h4>
+      ${tradable(pid).map((i) => `<label><input type="checkbox" data-side="${side}" value="${i}"> ${propLabel(i)}</label>`).join('') || '<p class="hint">No tradable properties</p>'}
+      <label class="moneyin">Money <input type="number" min="0" max="${Math.max(0, max)}" value="0" id="tr-${side}-money"></label></div>`;
+    $('tr-grid').innerHTML = col(me, 'give', p.money) + col(other.id, 'get', other.money);
+  };
+  fill();
+  $('tr-who').onchange = fill;
+  $('tr-cancel').onclick = closeModal;
+  $('tr-send').onclick = async () => {
+    const pick = (side) => [...document.querySelectorAll(`[data-side="${side}"]:checked`)].map((c) => Number(c.value));
+    const m = (side) => Math.max(0, Math.floor(Number($(`tr-${side}-money`).value) || 0));
+    const res = await send('proposeTrade', { trade: {
+      to: $('tr-who').value,
+      give: { money: m('give'), props: pick('give') },
+      get: { money: m('get'), props: pick('get') },
+    } });
+    if (!res.error) { closeModal(); toast('Offer sent.'); }
+  };
+};
+
+function describeSide(side) {
+  const parts = side.props.map((i) => `<li>${propLabel(i)}</li>`);
+  if (side.money) parts.push(`<li>${din(side.money)}</li>`);
+  return parts.length ? `<ul class="offer-list">${parts.join('')}</ul>` : '<p class="hint">nothing</p>';
+}
+
+function renderTradeBanner() {
+  const tr = state.trade;
+  const el = $('trade-banner');
+  if (!tr || tr.from !== me) { el.hidden = true; return; }
+  el.hidden = false;
+  el.innerHTML = `Waiting for ${esc(player(tr.to)?.name)} to answer your trade… <button id="tr-withdraw">Withdraw</button>`;
+  $('tr-withdraw').onclick = () => send('cancelTrade');
+}
+
+let shownTradeKey = null;
+function maybeShowIncomingTrade() {
+  const tr = state.trade;
+  const key = tr ? JSON.stringify(tr) : null;
+  if (!tr || tr.to !== me) {
+    if (shownTradeKey && $('modal-body').querySelector('#tr-accept')) closeModal();
+    shownTradeKey = null;
+    return;
+  }
+  if (shownTradeKey === key) return;
+  shownTradeKey = key;
+  const from = player(tr.from);
+  openModal(`<h2>🤝 Trade offer from ${esc(from.name)}</h2>
+    <div class="trade-grid">
+      <div><h4>You get</h4>${describeSide(tr.give)}</div>
+      <div><h4>You give</h4>${describeSide(tr.get)}</div>
+    </div>
+    <div class="modal-actions"><button class="danger" id="tr-decline">Decline</button><button class="primary" id="tr-accept">Accept</button></div>`);
+  $('tr-accept').onclick = async () => { await send('respondTrade', { accept: true }); closeModal(); };
+  $('tr-decline').onclick = async () => { await send('respondTrade', { accept: false }); closeModal(); };
+}
+
+// ---------- end of game ----------
+function showWinner() {
+  if (winnerShown) return;
+  winnerShown = true;
+  $('cardpop').hidden = true;
+  const w = player(state.winnerId);
+  if (w) scene?.celebrateWinner(w.color);
+  openModal(`<div class="winner"><div class="trophy">🏆</div>
+    <h2>${w ? `${esc(w.name)} is the GAZDA!` : 'Game over'}</h2>
+    <p class="hint">${w?.id === me ? 'Congratulations — you own the town.' : 'Better luck next time.'}</p>
+    <div class="modal-actions" style="justify-content:center"><button class="primary" id="new-game">New game</button></div></div>`);
+  $('new-game').onclick = () => { clearSession(); if (DEMO) location.reload(); else location.href = '/'; };
+}
+
+// ---------- menu ----------
+function openMenu() {
+  if (!state || state.status === 'lobby') return;
+  const host = state.hostId === me;
+  const hostName = player(state.hostId)?.name || 'the host';
+  const tile = (id, icon, title, sub, extra = '') => `<button id="${id}" class="mtile ${extra}"><span class="mi">${icon}</span><b>${title}</b><small>${sub}</small></button>`;
+  openModal(`<div class="menu-head"><span class="logo small">GAZDA</span><div class="tricolor"></div>
+      <div class="menu-sub">Room <b>${esc(state.code)}</b> · ${state.players.filter((q) => !q.bankrupt).length} players${state.settings?.nomic ? ' · ⚖️ Nomicopoly' : ''}</div></div>
+    <button class="primary big menu-resume" id="m-resume">▶ Resume game</button>
+    <div class="menu-grid">
+      ${state.settings?.nomic ? tile('m-laws', '⚖️', 'Laws', 'Propose and vote') : ''}
+      ${tile('m-music', '🎵', 'Music', music.playing ? `Playing: ${esc(music.track.name)}` : 'Lo-fi & ambient')}
+      ${tile('m-settings', '⚙️', 'Settings', 'Sound, camera, graphics')}
+      ${tile('m-help', '📖', 'How to play', 'All the rules')}
+      ${tile('m-restart', '🔄', 'Restart', host ? 'Start a fresh game' : `Only ${esc(hostName)} can`, host ? '' : 'off')}
+      ${tile('m-leave', '🚪', 'Leave game', 'Back to the home page', 'danger')}
+    </div>`);
+  if (!host) $('m-restart').disabled = true;
+  $('m-resume').onclick = closeModal;
+  $('m-settings').onclick = openSettings;
+  $('m-music').onclick = () => openMusic(true);
+  if ($('m-laws')) $('m-laws').onclick = openLaws;
+  $('m-help').onclick = openHelp;
+  $('m-restart').onclick = async () => {
+    if (await askConfirm('Restart the game? Everyone goes back to START with 1500 din and all properties return to the bank.', 'Restart')) send('restart');
+  };
+  $('m-leave').onclick = async () => {
+    const p = mePlayer();
+    const playing = state.status === 'playing' && p && !p.bankrupt;
+    const msg = DEMO ? 'Leave this game and go back to the start screen?'
+      : playing ? 'Leave the game? You will be declared bankrupt and your properties go back to the bank.' : 'Leave this game?';
+    if (!(await askConfirm(msg, 'Leave'))) return;
+    if (playing && !DEMO) await send('bankrupt');
+    clearSession();
+    if (DEMO) location.reload(); else location.href = '/';
+  };
+}
+
+const SETTING_ROWS = [
+  ['sound', 'Sound effects', [[true, 'On'], [false, 'Off']], 'Dice, money, stamps and other game sounds'],
+  ['dice', 'Dice animation', [['full', 'Full'], ['quick', 'Quick'], ['off', 'Off']], 'Off shows the roll as a message'],
+  ['quality', 'Graphics', [['high', 'High'], ['balanced', 'Balanced'], ['low', 'Low']], 'Lower it if the game feels slow'],
+  ['follow', 'Follow camera', [[true, 'On'], [false, 'Off']], 'Zoom in on a moving piece, then return to your view'],
+  ['autoCam', 'Camera auto-return', [[true, 'On'], [false, 'Off']], 'After you move the camera, it glides back to the board view 5 seconds later'],
+  ['life', 'City life', [[true, 'On'], [false, 'Off']], 'Cars, birds, boats, plus a blimp, planes and fireworks now and then'],
+];
+// Game rules the host can still change during a match
+function matchRulesHtml() {
+  if (state.settings?.nomic) {
+    return `<h3 class="set-section">Match rules</h3><p class="hint" style="text-align:left">This is Nomicopoly: rules change only by a vote. Open <b>⚖️ Laws</b> on your turn to propose a change.</p>`;
+  }
+  const host = state.hostId === me;
+  const on = state.settings?.auctions !== false;
+  return `<h3 class="set-section">Match rules ${host ? '' : '<small>(set by the host)</small>'}</h3>
+    <div class="settings">
+      <div class="set-row"><div><div class="set-label">Auctions</div>
+        <div class="hint" style="text-align:left">${on ? 'A street nobody buys goes up for auction.' : 'Skip auctions: a street you don\'t buy stays with the bank.'}</div></div>
+        <div class="seg">${[[true, 'On'], [false, 'Off (skip)']].map(([v, t]) => `<button data-rule="auctions" data-val="${v}" class="${on === v ? 'on' : ''}" ${host ? '' : 'disabled'}>${t}</button>`).join('')}</div>
+      </div>
+    </div>`;
+}
+function openSettings() {
+  openModal(`<h2>Settings</h2>
+    <div class="settings">
+      <div class="set-row"><div><div class="set-label">Sound effects volume</div><div class="hint" style="text-align:left">Dice, money, stamps, sirens…</div></div>
+        <label class="vol">🔈 <input type="range" id="set-sfx" min="0" max="1" step="0.01" value="${settings.sfxVolume}" aria-label="Sound effects volume"> 🔊</label></div>
+      <div class="set-row"><div><div class="set-label">Music volume</div><div class="hint" style="text-align:left">Also in the 🎵 music player</div></div>
+        <label class="vol">🔈 <input type="range" id="set-music" min="0" max="1" step="0.01" value="${music.prefs.volume}" aria-label="Music volume"> 🔊</label></div>
+    ${SETTING_ROWS.map(([key, label, opts, hint]) => `
+      <div class="set-row"><div><div class="set-label">${label}</div><div class="hint" style="text-align:left">${hint}</div></div>
+        <div class="seg">${opts.map(([v, t]) => `<button data-key="${key}" data-val='${JSON.stringify(v)}' class="${settings[key] === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+      </div>`).join('')}
+    </div>
+    ${state && state.status === 'playing' ? matchRulesHtml() : ''}
+    <div class="modal-actions"><button id="set-back">← Back</button><button class="primary" id="set-done">Done</button></div>`);
+  $('modal-body').querySelectorAll('[data-rule]').forEach((b) => {
+    b.onclick = async () => {
+      if (b.disabled) return;
+      const res = await send('settings', { settings: { [b.dataset.rule]: JSON.parse(b.dataset.val) } });
+      if (!res?.error && !$('modal').hidden) openSettings();
+    };
+  });
+  $('modal-body').querySelectorAll('.seg button[data-key]').forEach((b) => {
+    b.onclick = () => { settings[b.dataset.key] = JSON.parse(b.dataset.val); saveSettings(); openSettings(); };
+  });
+  $('set-sfx').oninput = (e) => { settings.sfxVolume = Number(e.target.value); saveSettings(); };
+  $('set-sfx').onchange = () => sfx.cash(3); // a sample at the new level
+  $('set-music').oninput = (e) => { music.setVolume(Number(e.target.value)); if (!music.playing && Number(e.target.value) > 0) music.play(); };
+  $('set-back').onclick = openMenu;
+  $('set-done').onclick = closeModal;
+}
+
+function openHelp() {
+  const nomic = !!state?.settings?.nomic;
+  const on = (k) => law(k);
+  const sec = (title, body, open = false) => `<details class="help-sec" ${open ? 'open' : ''}><summary>${title}</summary><div>${body}</div></details>`;
+  openModal(`<div class="help-wrap"><h2>How to play</h2>
+    <p class="hint" style="text-align:left">Become the <b>GAZDA</b> — the last player who isn't bankrupt. Tap a section to open it.${nomic ? ' Numbers below follow the current laws of this game.' : ''}</p>
+    ${sec('🎯 The goal and a turn', `<ol>
+      <li>Everyone starts with <b>${din(state?.settings?.startMoney ?? 1500)}</b>. Players take turns in the order shown top left.</li>
+      <li>On your turn press <b>🎲 Roll dice</b>. Your piece walks clockwise from START by the total of both dice${on('moveBackward') || on('singleDie') ? ' — or, under the current laws, you choose how to move (see Nomicopoly)' : ''}.</li>
+      <li>Whatever space you land on takes effect: buy it, pay rent, draw a card, pay a tax…</li>
+      <li>When everything is settled, press <b>End turn ➜</b>. Before that you can build, mortgage or trade.</li>
+      <li><b>Doubles</b> (both dice the same)${on('doublesAgain') ? ' let you roll again after your move' : ' give no extra roll under the current law'}${on('tripleJail') ? '. Three doubles in a row send you straight to jail' : ''}.</li>
+      <li>Every time you pass START you collect <b>${din(on('goSalary'))}</b>${on('doubleGo') ? ', and landing exactly on START pays double' : ''}.</li></ol>`, true)}
+    ${sec('🏠 Buying property', `<ul>
+      <li>Land on a street, station or utility nobody owns and you may <b>buy</b> it at the price on the board${on('propertyPct') !== 100 ? ` (prices are at ${on('propertyPct')}% by law)` : ''}.</li>
+      <li>${on('auctions') ? 'If you don\'t buy it, it goes to <b>auction</b>: everyone (you too) can bid, and the auction ends a few seconds after the last bid. The highest bidder pays and gets it.' : 'If you don\'t buy it, you <b>Pass</b> and it stays with the bank (auctions are off).'}</li>
+      <li>Owning every street of one colour is a <b>full set</b>: rent on those streets doubles, and you can start building.</li></ul>`)}
+    ${sec('💰 Rent', `<ul>
+      <li>Land on someone else's property and you pay them rent. Mortgaged property charges no rent.</li>
+      <li><b>Streets:</b> the base rent, doubled with a full set, and much higher with houses or a hotel. Tap any space on the board to see its title deed with every rent.</li>
+      <li><b>Stations:</b> ${on('stationFlat') ? 'a flat 25 din (Affordable Transportation Act)' : '25, 50, 100 or 200 din depending on how many stations the owner has'}.</li>
+      <li><b>Utilities:</b> 4 × the dice total, or 10 × if the owner has both.</li>
+      ${on('rentPct') !== 100 ? `<li>⚖️ All rents are at <b>${on('rentPct')}%</b> by law.</li>` : ''}${on('rentCap') ? `<li>⚖️ Rent control: no rent above <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>⚖️ Robin Hood rent: ${on('robinHood')}% of each rent goes to the poorest other player.</li>` : ''}</ul>`)}
+    ${sec('🏗️ Houses, hotels and mortgages', `<ul>
+      <li>Open <b>📋 → My properties</b> to build. ${on('buildWithoutSet') ? 'Under the Small Business Act you can build without a full set.' : 'You need the full colour set.'}</li>
+      <li>Build <b>evenly</b>: a street can't get a second house before the others in the set have one. After 4 houses the 5th building is a <b>hotel</b>.</li>
+      <li>The bank has only 32 houses and 12 hotels — when they run out, nobody can build.</li>
+      <li>Selling a building gives back half its price.</li>
+      <li><b>Mortgage</b> a property (with no buildings in its set) to borrow half its price from the bank. It charges no rent until you pay the mortgage off, plus 10%.</li></ul>`)}
+    ${sec('🃏 Cards, taxes and corners', `<ul>
+      <li><b>Šansa</b> and <b>Opštinska kasa</b>: draw a card — money, a move, repairs, or a "get out of jail free" card you can keep.${on('cardPct') !== 100 ? ` Card money is at ${on('cardPct')}% by law.` : ''}</li>
+      <li><b>Taxes</b>: pay the amount on the space${on('taxPct') !== 100 ? ` (taxes are at ${on('taxPct')}% by law)` : ''}.</li>
+      <li><b>Parking</b>: ${on('freeParking') ? 'Free Parking jackpot is on — taxes, fines and bail collect in a pot, and whoever lands here wins it' : 'nothing happens — just relax'}${on('tourism') ? `, plus a tourism grant of ${din(on('tourism'))}` : ''}.</li>
+      <li><b>Idi u zatvor</b> (Go to jail) sends you straight to jail without passing START.</li></ul>`)}
+    ${sec('🔒 Jail', on('jailOpen') ? `<ul>
+      <li>In jail you can still collect rent${on('landlordJail') ? '' : ' — except that by current law, owners in jail collect nothing'}, build and trade.</li>
+      <li>To get out: roll doubles, pay <b>${din(on('bail'))}</b> bail before rolling, or use a "get out of jail free" card.</li>
+      <li>After <b>${on('jailTurns')}</b> failed tr${on('jailTurns') === 1 ? 'y' : 'ies'} you pay the bail and move.</li>
+      <li>Landing on "Just visiting" is harmless${on('visitFee') ? ` — except for a ${din(on('visitFee'))} visiting fee by law` : ''}.</li></ul>` : '<p>⚖️ Prisons are abolished by law: nobody can be sent to jail.</p>')}
+    ${sec('🤝 Trading', `<ul>
+      <li>Press <b>🤝 Trade</b>, pick a player, and choose properties and money on both sides. They can accept or decline.</li>
+      <li>Properties with buildings in their colour set can't be traded until the buildings are sold.</li></ul>`)}
+    ${sec('💸 Debt and bankruptcy', `<ul>
+      <li>Payments always go through, so your money can go below zero. While you're in debt you can't roll: sell buildings or mortgage property to get back above zero.</li>
+      <li>If you can't, <b>declare bankruptcy</b>. If you owed a player, they get everything you own; if you owed the bank, your properties go back to the bank.</li>
+      <li>The last player left is the <b>GAZDA</b>.</li></ul>`)}
+    ${sec('⚖️ Nomicopoly', `<ul>
+      <li>${nomic ? 'This game is in <b>Nomicopoly</b> mode.' : 'Turn on <b>Nomicopoly</b> in the lobby\'s Match options to play with it.'} On your turn you may propose one change to the laws (<b>⚖️ Propose a law</b>), or a one-time act like the Liquidity Act.</li>
+      <li>Everyone votes Yes or No within 30 seconds; not voting counts as No. It passes with ${esc(lawText('votesNeeded', on('votesNeeded')).toLowerCase())} voting yes, and the proposer earns ${din(on('lawBonus'))}.</li>
+      <li>Laws cover money (START salary, basic income, wealth tax…), property (prices, rent, Robin Hood rent, rent control…), movement (move backwards, move one die, casus belli, THE MILITARY…), jail and dice, and even how many votes a law needs.</li>
+      <li>See every law, its current value and the law book in <b>⚖️ Laws</b>.</li></ul>`)}
+    ${sec('🎥 Controls', `<ul>
+      <li><b>Drag</b> to turn the board, <b>scroll or pinch</b> to zoom, right-drag to pan. ${settings.autoCam ? 'After 5 seconds the camera glides back to the board view.' : ''} <b>🎥 View</b> resets it at once.</li>
+      <li><b>Tap any space</b> to see its title deed. <b>Esc</b> opens the menu.</li>
+      <li>🔊 sound effects, 🎵 music, and everything else in <b>☰ Menu → Settings</b>.</li></ul>`)}
+    <div class="modal-actions"><button id="help-back">← Back</button><button class="primary" id="help-done">Got it</button></div></div>`);
+  $('help-back').onclick = openMenu;
+  $('help-done').onclick = closeModal;
+}
+
+$('btn-menu').onclick = openMenu;
+
+// ---------- background music ----------
+const music = new MusicPlayer();
+window.__music = music; // handy for debugging
+music.armAutoplay(); // starts after the first click or tap, as browsers require
+let musicPanel = null; // { fromMenu, timer }
+let lastTrack = music.prefs.track;
+function musicButtons() {
+  for (const id of ['btn-music', 'btn-music-lobby']) {
+    const b = $(id); if (!b) continue;
+    b.classList.toggle('playing', music.playing);
+    b.title = music.playing ? `Music: ${music.track.name}` : 'Music (off)';
+  }
+}
+music.onChange(() => {
+  musicButtons();
+  if (music.playing && music.prefs.track !== lastTrack && !musicPanel) toast(`🎵 ${music.track.name}`);
+  lastTrack = music.prefs.track;
+  if (musicPanel && !$('modal').hidden && $('music-panel')) renderMusic();
+});
+function openMusic(fromMenu = false) {
+  musicPanel = { fromMenu };
+  renderMusic();
+  clearInterval(musicPanel.timer);
+  musicPanel.timer = setInterval(() => {
+    if ($('modal').hidden || !$('music-panel')) { clearInterval(musicPanel?.timer); musicPanel = null; return; }
+    const bar = $('mu-progress'); if (bar) bar.style.width = `${(music.progress() * 100).toFixed(1)}%`;
+  }, 250);
+}
+function renderMusic() {
+  const cur = music.prefs.track, on = music.playing;
+  openModal(`<div id="music-panel"><h2>🎵 Music</h2>
+    <div class="now-playing">
+      <div class="np-art ${on ? 'on' : ''}"><span class="eq big"><i></i><i></i><i></i><i></i></span></div>
+      <div class="np-text"><div class="np-name">${esc(music.track.name)}</div><div class="hint" style="text-align:left">${esc(music.track.style)} · ${on ? 'playing' : 'paused'}</div>
+        <div class="np-bar"><div id="mu-progress" style="width:${(music.progress() * 100).toFixed(1)}%"></div></div></div>
+    </div>
+    <div class="mu-controls">
+      <button id="mu-prev" title="Previous">⏮</button>
+      <button id="mu-play" class="primary" title="${on ? 'Pause' : 'Play'}">${on ? '⏸ Pause' : '▶ Play'}</button>
+      <button id="mu-next" title="Next">⏭</button>
+      <button id="mu-shuffle" class="${music.prefs.shuffle ? 'on' : ''}" title="Shuffle">🔀 Shuffle</button>
+    </div>
+    <label class="mu-volume">🔈 <input type="range" id="mu-vol" min="0" max="1" step="0.01" value="${music.prefs.volume}" aria-label="Music volume"> 🔊</label>
+    <ol class="mu-list">${TRACKS.map((t, i) => `
+      ${i === 0 || TRACKS[i - 1].kind !== t.kind ? `<li class="mu-head">${esc(t.kind)}</li>` : ''}
+      <li><button data-track="${i}" class="${i === cur ? 'cur' : ''}">
+        <span class="mu-n">${i === cur && on ? '<span class="eq"><i></i><i></i><i></i></span>' : i + 1}</span>
+        <span class="mu-t"><b>${esc(t.name)}</b><small>${esc(t.style)}</small></span>
+        <span class="mu-d">${music.durationText(t)}</span></button></li>`).join('')}
+    </ol>
+    <p class="hint">Original lo-fi and ambient music, composed live by your browser: every loop is a little different, so it never repeats exactly.</p>
+    <div class="modal-actions">${musicPanel?.fromMenu ? '<button id="mu-back">← Back</button>' : ''}<button class="primary" id="mu-close">Close</button></div></div>`);
+  $('mu-play').onclick = () => music.toggle();
+  $('mu-prev').onclick = () => music.prev();
+  $('mu-next').onclick = () => music.next();
+  $('mu-shuffle').onclick = () => music.setShuffle(!music.prefs.shuffle);
+  $('mu-vol').oninput = (e) => music.setVolume(Number(e.target.value));
+  $('modal-body').querySelectorAll('[data-track]').forEach((b) => { b.onclick = () => music.play(Number(b.dataset.track)); });
+  $('mu-close').onclick = closeModal;
+  if ($('mu-back')) $('mu-back').onclick = openMenu;
+}
+$('btn-music').onclick = () => openMusic();
+$('btn-music-lobby').onclick = () => openMusic();
+musicButtons();
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || $('game').hidden) return;
+  if ($('modal').hidden) openMenu(); else closeModal();
+});

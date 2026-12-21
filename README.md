@@ -1,0 +1,276 @@
+# GAZDA: a 3D multiplayer property-trading game
+
+GAZDA is a browser board game in the style of Monopoly. The board is set in Serbia and runs from Pirot to Beograd na vodi.
+It supports 2–6 players. Each player joins a room with a 5-letter code on their own phone or computer.
+
+GAZDA follows the classic rules:
+
+- buying properties
+- auctions
+- rent, which doubles once you own a full colour set
+- houses and hotels, which must be built evenly across a set
+- mortgages, with 10% interest to pay them off
+- trading between players
+- jail
+- Šansa and Opštinska kasa cards
+- bankruptcy
+
+---
+
+## 1. Run it on your own computer
+
+1. **Install Node.js.** Download the "LTS" version from https://nodejs.org and install it with the default options.
+2. **Unzip** `gazda.zip` to a folder, for example `Documents/gazda`.
+3. **Open a terminal in that folder.**
+   - Windows: open the folder in File Explorer, click the address bar, type `cmd` and press Enter.
+   - Mac: right-click the folder and choose **New Terminal at Folder**.
+4. **Install the libraries** (only needed once):
+   ```
+   npm install
+   ```
+5. **Start the game server:**
+   ```
+   npm start
+   ```
+   You should see: `GAZDA is running → open http://localhost:3000`
+6. **Play.** Open http://localhost:3000, type your name and click **Create a new room**.
+   To test alone, open a second browser window and join the same code. Each browser tab counts as a separate player.
+7. **Stop the server** by pressing `Ctrl + C` in the terminal.
+
+### Play with friends on the same Wi-Fi
+
+1. Find your computer's local IP address.
+   - Windows: run `ipconfig` and look for the "IPv4 Address", for example `192.168.1.23`.
+   - Mac: hold Option, click the Wi-Fi icon and read the "IP Address".
+2. Your friends open `http://192.168.1.23:3000`, using your own address.
+3. If they can't connect, allow Node.js through your firewall when Windows asks.
+
+---
+
+## 2. Put it online for free (Render)
+
+Do this when you want friends anywhere to play from a normal link.
+
+1. **Create a GitHub account** at https://github.com, then create a new repository named `gazda`.
+2. **Upload the files.** On the repository page, click **Add file → Upload files** and drag in everything from the folder **except `node_modules`**, then click **Commit changes**.
+3. **Create a Render account** at https://render.com and sign in with GitHub.
+4. In Render, click **New → Web Service** and pick your `gazda` repository.
+5. Fill in these settings:
+   - **Runtime:** Node
+   - **Build command:** `npm install`
+   - **Start command:** `npm start`
+   - **Instance type:** Free
+6. Click **Deploy**. After a minute or two you get a link like `https://gazda-xxxx.onrender.com`. Send it to your friends.
+
+**What to know about the free plan**
+
+- The server sleeps after 15 minutes with no players. The first visit after that takes about a minute to wake it.
+- Rooms are kept in memory. A restart or redeploy ends any games in progress. Start a new room when that happens.
+- For a server that never sleeps, Render's paid Starter plan works without any code changes.
+
+Other hosts that run Node.js with WebSockets also work, such as Railway, Fly.io or your own VPS. Use the same two commands: `npm install` and `npm start`. The server reads the `PORT` environment variable automatically.
+
+---
+
+## 3. Before the match: the lobby
+
+1. Type your name and click **Create a new room**.
+2. Invite people in any of these ways:
+   - Send the room link with **Copy link**, or with the WhatsApp, Viber, Telegram, email or SMS buttons.
+   - Let them scan the **QR code** with their phone.
+   - Tell them the 5-letter **room code**. They type it on the home screen and click **Join**.
+   - Click **Invite** next to a friend in the **Friends online** list. They get a pop-up with a **Join room** button.
+3. Each player picks a piece and a colour. A piece or colour that someone else has can't be chosen.
+4. Guests press **I'm ready**.
+5. The host sets the **Match options** (only the host can change them; changing one asks everyone to press Ready again):
+
+| Option | Choices | What it does |
+|---|---|---|
+| Starting money | 1000 / 1500 / 2000 / 2500 | Money each player starts with |
+| Players | 2–6 | Number of seats in the room |
+| Auctions | On / Off (skip) | Off: a street you don't buy stays with the bank (the button says **Pass**). The host can also switch this during the game in **☰ Menu → Settings → Match rules** |
+| Free Parking jackpot | On / Off | Taxes, fines and bail go into a pot. Landing on Parking wins it |
+| Land on START | 200 / 400 | 400: landing exactly on START pays double |
+| Nomicopoly ⭐ | On (default) / Off | Recommended. Players change the rules during the game by voting on new laws (see below) |
+| Turn timer | Off / 30s / 60s / 90s | When time runs out, the game rolls, passes or ends the turn for that player |
+
+6. Empty seats can be filled with **🤖 Add computer player**.
+7. Use the **Chat** box to talk. In the game, chat is in the **💬 Chat** tab of the side panel.
+8. When everyone is ready, the host clicks **Start game**.
+
+### Nomicopoly mode
+
+Nomicopoly mixes GAZDA with *Nomic*, a game where changing the rules is a move.
+
+1. **Nomicopoly** is on by default (it's the recommended way to play). The host can turn it off in the lobby's Match options.
+2. The game runs on a rulebook of laws. Open it any time with **⚖️ Laws** at the top of the screen:
+
+| Group | Law | Choices | Starts at |
+|---|---|---|---|
+| Money | START salary | 100–400 din | 200 din |
+| Money | Basic income (paid at the start of every turn) | 0–50 din | 0 |
+| Money | Wealth tax on START (share of your cash) | 0–20% | 0% |
+| Money | Taxes | 0–200% | 100% |
+| Money | Card money (Šansa / Opštinska kasa) | 50–200% | 100% |
+| Money | Free Parking jackpot | On / Off | from Match options |
+| Money | Tourism grant (paid for landing on Free Parking) | 0–100 din | 0 |
+| Money | Land on START pays double | On / Off | from Match options |
+| Property | Property prices | 50–150% | 100% |
+| Property | Rent (all rents multiplied) | 50–200% | 100% |
+| Property | Robin Hood rent (share of rent to the poorest other player) | 0–25% | 0% |
+| Property | Rent from jail (owners in jail still collect) | On / Off | On |
+| Property | Building costs | 50–150% | 100% |
+| Property | **Affordable Transportation Act**: station rent is a flat 25 din | On / Off | Off |
+| Property | **Small Business Encouragement Act**: build without the full colour set | On / Off | Off |
+| Property | Rent control (maximum rent) | No limit / 100–500 din | No limit |
+| Property | Property tax per property, every round | 0–20 din | 0 |
+| Property | Auctions | On / Off | from Match options |
+| Movement | **Move backwards** after rolling | On / Off | Off |
+| Movement | **Move one die** instead of the total | On / Off | Off |
+| Movement | **Short-move rent**: one-die moves still pay rent where the full roll would have landed | On / Off | Off |
+| Movement | **Casus belli**: take money from each player on the space you land on | Off / 25–100 din | Off |
+| Movement | **The Room and Board Act**: THE MILITARY tank tours the board one die per round; owners where it stops pay rent to the Defense Budget | On / Off | Off |
+| Dice & jail | Doubles roll again | On / Off | On |
+| Dice & jail | Doubles bonus | 0–100 din | 0 |
+| Dice & jail | Three doubles → jail | On / Off | On |
+| Dice & jail | Prisons (Abolished frees everyone in jail) | Open / Abolished | Open |
+| Dice & jail | Jail sentence (tries at doubles) | 1–4 | 3 |
+| Dice & jail | Bail | 0–200 din | 50 din |
+| Dice & jail | Jail visiting fee | 0–50 din | 0 |
+| Lawmaking | Lawmaker bonus | 0–100 din | 50 din |
+| Lawmaking | **Sunlight Is the Best Disinfectant Act**: the two sponsors of a passed law (proposer and first yes vote) each pay | Off / 25–100 din | Off |
+| Lawmaking | Votes needed | More than half / Two thirds / Everyone | More than half |
+
+**One-time acts** happen once when passed instead of changing a rule:
+
+| Act | Effect |
+|---|---|
+| **The Liquidity Act** | Every player receives 250, 500 or 1000 din from the bank |
+| Amnesty Act | Everyone in jail is released |
+| Debt Relief Act | The bank pays off all debts (players in the red go back to 0) |
+| Eminent Domain Act | The bank takes back every mortgaged property |
+
+With **Move backwards** or **Move one die** in force, after rolling you pick your move from buttons that show where each one lands, and whether there's rent to pay or a street for sale.
+
+3. On your turn, click **⚖️ Propose a law** (or open ⚖️ Laws), pick a new value, and confirm. You can propose one law per turn.
+4. A voting panel appears for everyone with **👍 Yes / 👎 No**, a live tally and a 30-second countdown. The proposer votes yes automatically. Not voting counts as no. The game pauses the turn until the vote ends.
+5. If enough players say yes, the law changes immediately: a **NEW LAW** banner pops up over the city, Kula flashes the proposer's colour, and the proposer earns the lawmaker bonus. Otherwise you see **REJECTED**.
+6. Computer players vote in their own interest (landlords like high rents, poorer players like the jackpot…) and sometimes propose laws themselves.
+7. Every passed law is listed in the **Law book** at the bottom of the ⚖️ Laws panel.
+
+Even **Votes needed** can be changed by vote, just like in real Nomic.
+
+### Friends
+
+1. Click **👥 Friends** on the home screen or in the room.
+2. Your 6-letter **friend code** is at the top. Send it to a friend, or type their code and click **Send request**.
+3. They click **Accept** (a red number on 👥 Friends shows waiting requests).
+4. The friend list shows who is online: green = online, orange = in a lobby, blue = playing. Click **Join** to go to their open lobby, or **Invite** to call them into yours.
+
+Your friend code and friend list are kept in your browser. If you use another browser or clear site data, you get a new code. While the server runs, friends are remembered; after a server restart, players reconnect automatically when they open the page again.
+
+---
+
+## 4. How to play
+
+| Step | What happens |
+|---|---|
+| Your turn | Click **Roll dice**. Everyone sees the dice thrown on a felt tray, then your piece walks clockwise from START, as the arrow shows. |
+| Unowned property | **Buy** it, or **Send to auction**. In an auction everyone can bid, and it ends 7 seconds after the last bid. |
+| Owned property | You automatically pay rent to the owner. Mortgaged properties charge no rent. |
+| Doubles | You roll again. Three doubles in a row sends you to jail. |
+| Jail | Roll doubles, pay 50 din, or use a "Get out of jail free" card. After 3 failed tries you pay the 50 din and move. |
+| Building | Own a full colour set, then use **My properties → + House**. A 5th building is a hotel. |
+| Short on money | Your balance can go negative. Sell buildings or mortgage property to get back above zero, or declare bankruptcy. |
+| Trading | Click **🤝 Trade**, pick properties and money on both sides, and send the offer. |
+| Winning | The last player who isn't bankrupt wins. |
+
+Other controls:
+
+- Click any space on the board to see its title deed.
+- Drag to rotate the board, scroll or pinch to zoom, and click **🎥 View** to reset the camera. Five seconds after you stop moving the camera, it glides back to the board view on its own (turn this off in **Settings → Camera auto-return**).
+- When a piece moves, the camera zooms in and follows it, then glides back to the view you had. Turn this off in **☰ Menu → Settings → Follow camera**.
+- Big moments are animated, with sound effects (they follow the 🔊 button):
+  - **Rent:** the owner's property lights up in their colour, a RENT card pops up, and banknotes fly from the payer to the owner. The camera pulls back to show both pieces.
+  - **Buying:** the camera cuts to the street, a SOLD stamp lands in your colour, and confetti flies.
+  - **Passing START:** banknotes jump out of the START corner into your piece (+200).
+  - **Taxes, bail and card payments:** notes fly to the bank (the money stacks on the table), or to the Free Parking pot.
+  - **Free Parking jackpot:** a coin fountain and a JACKPOT banner.
+  - **Building:** each new house or hotel drops from the sky with a puff of dust.
+  - **Mortgaging:** a MORTGAGED or PAID OFF stamp.
+  - **Going to jail:** a flashing police light bar and a siren.
+  - **Bankruptcy:** a BANKRUPT stamp, and the piece topples over.
+  - The balances in the player list count up and down as the money arrives.
+- The Belgrade diorama reacts to the biggest moments:
+  - **Going to jail:** police cars race across the bridges with flashing lights, red and blue light spills through the streets, Kula Belgrade strobes red and blue, the daylight dims, and a soft siren plays.
+  - **Completing a colour set:** fireworks over the city in your colour, a "FULL SET!" label, and Kula flashes your colour.
+  - **Building a hotel:** fireworks in your colour.
+  - **Big rent (200 din or more):** Kula flashes the owner's colour.
+  - **Free Parking jackpot:** a gold fireworks show.
+  - **Bankruptcy:** a city-wide blackout. The windows and Kula go dark, then flicker back on.
+  - **Winning:** a grand fireworks finale in the winner's colour.
+- Click **🎵** (top right in the game, or the round 🎵 button in the lobby) for the music player: 16 original tracks, 9 lo-fi and 7 ambient. They're composed live by your browser, so every loop is a little different and the music doesn't get repetitive in a long game. The player has play/pause, previous/next, shuffle and volume. Shuffle is on by default. Music starts at 15% volume after your first click (browsers don't allow sound before that). It's also in **☰ Menu → 🎵 Music**.
+- When you draw a Šansa or Opštinska kasa card, the camera glides over to the card so you can read it, then returns to your view (with the Follow camera setting on).
+- Every sound effect has several variations, picked at random, so they don't get boring.
+- Now and then the city puts on a show: the GAZDA blimp drifts over Belgrade, a plane passes with a contrail, a few fireworks go up, or Kula Belgrade runs a light show. Turn this off with **☰ Menu → Settings → City life**.
+- Click **🔊** to turn sound effects on or off. Their volume, and the music volume, are sliders in **☰ Menu → Settings**. Click the dice tray to skip the animation.
+- If you reload the page or lose your connection, you rejoin your seat automatically.
+- If a player leaves for good, the host can remove them with ✕ next to their name. Their properties go back to the bank.
+
+---
+
+## 5. Changing the game
+
+| You want to… | Edit |
+|---|---|
+| Rename streets, change prices, rents or card texts | `shared/board.js`. Everything about the board is in this one file. |
+| Change starting money, bail or the START bonus | `RULES` at the top of `shared/board.js` |
+| Change the rules logic | `game/engine.js` |
+| Change how the board and tokens look | `public/scene.js` and `public/icons.js` |
+| Change the dice animation | `public/dice.js` |
+| Change or add background music | `public/music.js`. Each track is a `lofi({...})` or `ambient({...})` entry with a key, tempo and chord progression; add yours to `TRACKS` |
+| Change the 3D Belgrade in the middle, the table or the terrace | `public/world.js` |
+| Change buttons, panels or colours | `public/main.js` and `public/style.css` |
+| Change match options or their choices | `DEFAULT_SETTINGS` and `SETTING_CHOICES` in `game/engine.js` |
+| Change how computer players play | `game/bots.js` |
+
+After changing anything, stop the server with `Ctrl + C` and run `npm start` again.
+If you're hosting on Render, upload the changed file to GitHub and Render redeploys automatically.
+
+Run `npm test` to play 400 random games against the rules engine. It checks that no rule breaks, for example uneven building or lost cards.
+
+---
+
+## Project layout
+
+```
+server.js          web server, multiplayer rooms, friends and invites (Express + Socket.IO)
+game/engine.js     all game rules (the server is the referee; browsers can't cheat)
+shared/board.js    board, prices, rents, cards, used by both server and browser
+public/index.html  page layout
+game/bots.js       computer players (including how they vote in Nomicopoly)
+shared/laws.js     the Nomicopoly rulebook: every law, its choices and its starting value
+public/main.js     lobby, match options, chat, buttons, panels, trading, auctions
+public/friends.js  friend codes, requests, online status, invites
+public/scene.js    3D board, tokens, dice, houses, card animation (Three.js)
+public/world.js    3D miniature Belgrade, wooden table, terrace, card decks, lighting
+public/dice.js     full-screen dice throw animation
+public/fx.js       animations for rent, buying, START, jackpot, building, mortgages, jail, bankruptcy
+public/sfx.js      sound effects, each with a pool of variations
+public/music.js    background music: 16 lo-fi and ambient tracks, composed live with Web Audio
+public/icons.js    board icons (train, plane, chest, ...)
+public/style.css   look and feel
+test/fuzz.js       automated rules test
+```
+
+GAZDA is an original game. It uses no Monopoly names, artwork or logos. The general game mechanics are not owned by anyone, but before you publish it widely, keep the name and artwork original.
+
+## New in this version
+
+- **Home page and lobby redesign**: an illustrated Belgrade skyline at sunset (Genex, Ušće, Kula with LED rings, Hram Svetog Save, Avala, Kalemegdan, river and bridge) with dice, coins, houses and banknotes drifting past. Match options are grouped into sections, with picture tiles for scenes and bot levels. Player rows show each player's colour. The ☰ Menu is now a tile grid.
+- **Table & scene** (match option): Terrace, Kafana night (string lights and stars), Winter (falling snow), Sunset beach, Casino (green felt, wall lamps).
+- **Computer players** difficulty (match option):
+  - Easy: cautious and makes mistakes.
+  - Normal.
+  - Hard: blocks sets at auction, offers trades for the missing street of a set, mortgages smartly and builds cheap sets first.
+- **More diorama life events**: drone show (flag → GAZDA → heart), helicopter tour, banner plane, air show with tricolour smoke, hot-air balloon festival, and a passing shower with a rainbow. These join the blimp, planes (now with 4 liveries), fireworks and the Kula light show.
