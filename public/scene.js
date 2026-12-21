@@ -1,6 +1,7 @@
 // 3D board, tokens, buildings and card animation (Three.js).
 // Dice rolls are shown separately in a full-screen overlay (dice.js).
 import * as THREE from 'three';
+import { isCyrillic, translit } from './i18n.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TILES, GROUPS, JAIL_INDEX } from '/shared/board.js';
@@ -57,6 +58,12 @@ function drawBoardTexture() {
   const cv = document.createElement('canvas');
   cv.width = cv.height = TEX_REAL;
   const ctx = cv.getContext('2d');
+  // In Serbian Cyrillic the printed board is in Cyrillic too
+  if (isCyrillic()) {
+    const fill = ctx.fillText.bind(ctx), stroke = ctx.strokeText.bind(ctx);
+    ctx.fillText = (t, ...a) => fill(translit(String(t)), ...a);
+    ctx.strokeText = (t, ...a) => stroke(translit(String(t)), ...a);
+  }
   ctx.scale(TEX_REAL / TEX, TEX_REAL / TEX); // draw in layout units, rendered at full resolution
   const px = (v) => (v + H) * U;
   ctx.textAlign = 'center';

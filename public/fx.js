@@ -7,6 +7,7 @@ import { BOARD_Y, CITY_HALF } from './world.js';
 import { LAW_BY_KEY, lawText } from '/shared/laws.js';
 import { tileGeom } from './scene.js';
 import { sfx } from './sfx.js';
+import { tr } from './i18n.js';
 
 const FONT = '"Oswald", "Arial Narrow", Arial, sans-serif';
 const BODY = '"Inter", Arial, sans-serif';
@@ -70,6 +71,7 @@ function textTex(text, color) {
   }), aspect: w / h };
 }
 export function floatText(s, pos, text, color = '#fff', { size = 0.42, rise = 1.1, dur = 1600 } = {}) {
+  text = tr(text);
   const { tex, aspect } = textTex(text, color);
   const sp = sprite(tex, size * aspect, aspect);
   sp.position.copy(pos);
@@ -170,6 +172,7 @@ export function ring(s, pos, color = '#fff', { size = 2, dur = 700 } = {}) {
 }
 // A card that pops up above the board: "RENT / 120 din / Ana → Marko"
 export function banner(s, pos, { title, amount, line, color }) {
+  title = tr(title); amount = tr(amount); line = tr(line);
   const W = 560, H = 300;
   const tex = canvasTex(W, H, (c) => {
     c.shadowColor = 'rgba(0,0,0,0.35)'; c.shadowBlur = 18; c.shadowOffsetY = 6;
@@ -196,6 +199,7 @@ export function banner(s, pos, { title, amount, line, color }) {
 }
 // A rubber stamp slammed onto a tile: SOLD, MORTGAGED, BANKRUPT …
 export async function stamp(s, pos, text, color, { size = 1.25, hold = 1100, angle = -0.2 } = {}) {
+  text = tr(text);
   color = ink(color);
   const W = 512, H = 220;
   const tex = canvasTex(W, H, (c) => {

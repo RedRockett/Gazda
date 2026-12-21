@@ -630,3 +630,18 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
   #actions.idle { max-width: 206px; }
   #actions .row, #actions > button { width: 100%; }
 }
+
+/* ===== language picker ===== */
+.lang-pick { flex: none; }
+.lang-pick button { padding: 5px 10px; min-height: 30px; font-size: .82rem; }
+.home-lang { position: absolute; top: 20px; right: 14px; z-index: 2; background: rgba(239, 230, 210, .9); }
+.home-lang button { padding: 4px 8px; font-size: .74rem; min-height: 26px; }
+.lobby-card { padding-top: 58px; }
+@media (max-width: 480px) { .room-head .lang-pick button { padding: 4px 7px; font-size: .72rem; } }
+
+/* ===== full-screen button ===== */
+.fs-btn { display: inline-grid; place-items: center; }
+.fs-btn[hidden] { display: none; }
+.fs-btn svg { display: block; }
+#lobby > .fs-fab { bottom: 18px; right: 74px; top: auto; left: auto; transform: none; padding: 8px 12px; }
+#topbar .fs-btn { min-width: 44px; }

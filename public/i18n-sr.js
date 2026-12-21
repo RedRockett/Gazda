@@ -1,0 +1,1354 @@
+// Serbian (Latin) translations. Keys are the English text exactly as the game shows it.
+// Cyrillic is produced from these automatically (see i18n.js).
+export const SR = {
+"Full screen": "Ceo ekran",
+"Exit full screen": "Izađi iz celog ekrana",
+"Full screen is not available here.": "Ceo ekran ovde nije dostupan.",
+"Hide the browser bars. Shortcut: F": "Sakrij trake pregledača. Prečica: F",
+"Buy streets from Pirot to Beograd na vodi. Build. Collect rent. Bankrupt your friends.": "Kupuj ulice od Pirota do Beograda na vodi. Gradi. Naplaćuj kiriju. Bankrotiraj prijatelje.",
+"Chat": "Ćaskanje",
+"Chat message": "Poruka",
+"Create a new room": "Napravi novu sobu",
+"Features": "Mogućnosti",
+"Game log": "Tok igre",
+"I'm ready": "Spreman sam",
+"Invite friends": "Pozovi prijatelje",
+"Join": "Uđi",
+"Laws": "Zakoni",
+"Laws (Nomicopoly)": "Zakoni (Nomicopoly)",
+"Leave room": "Napusti sobu",
+"Log and properties": "Tok igre i imanja",
+"Match options": "Podešavanja partije",
+"Menu": "Meni",
+"Menu (Esc)": "Meni (Esc)",
+"Music": "Muzika",
+"My properties": "Moja imanja",
+"Players": "Igrači",
+"Propose a trade": "Predloži razmenu",
+"ROOM CODE": "KÔD SOBE",
+"Reset camera": "Vrati kameru",
+"Room": "Soba",
+"Room code": "Kôd sobe",
+"Say something…": "Napiši nešto…",
+"Send": "Pošalji",
+"Sound on/off": "Zvuk uklj./isklj.",
+"Start game": "Počni igru",
+"Trade": "Razmena",
+"View": "Pogled",
+"Your friend code": "Tvoj kôd za prijatelje",
+"Your name": "Tvoje ime",
+"e.g. Marko": "npr. Marko",
+"or join a friend": "ili se pridruži prijatelju",
+"🏙️ 3D Belgrade": "🏙️ 3D Beograd",
+"👥 Friends": "👥 Prijatelji",
+"👥 Online rooms": "👥 Onlajn sobe",
+"🤖 Add computer player": "🤖 Dodaj kompjuterskog igrača",
+"🤖 Easy–Hard bots": "🤖 Botovi: lako–teško",
+"Play against 2 computer players": "Igraj protiv 2 kompjuterska igrača",
+"Single-player demo. The full game also has online rooms for 2–6 friends.": "Demo za jednog igrača. Puna igra ima i onlajn sobe za 2–6 prijatelja.",
+"Language": "Jezik",
+"Choose language": "Izaberi jezik",
+"Are you sure?": "Da li si siguran?",
+"Choose your piece": "Izaberi figuru",
+"Choose your colour": "Izaberi boju",
+"Copy link": "Kopiraj link",
+"Or tell them the room code": "Ili im reci kôd sobe",
+"Friends online": "Prijatelji na mreži",
+"🤖 Computer": "🤖 Kompjuter",
+"👑 Host": "👑 Domaćin",
+"✓ Ready": "✓ Spreman",
+"⏳ Not ready": "⏳ Nije spreman",
+"(you)": "(ti)",
+"offline": "van mreže",
+"online": "na mreži",
+"Remove from room": "Ukloni iz sobe",
+"Empty seat": "Prazno mesto",
+"✓ Ready (tap to undo)": "✓ Spreman (dodirni da poništiš)",
+"Add a player or a computer player to start": "Dodaj igrača ili kompjuterskog igrača da počneš",
+"Choose your piece and colour, then press Ready.": "Izaberi figuru i boju, pa pritisni Spreman sam.",
+"the host": "domaćin",
+"Choose this colour": "Izaberi ovu boju",
+"Starting money": "Početni novac",
+"din each player starts with": "din sa kojima svako počinje",
+"seats in this room": "mesta u ovoj sobi",
+"Auctions": "Aukcije",
+"On": "Da",
+"Off": "Ne",
+"Off (skip)": "Ne (preskoči)",
+"Off: a street you don't buy stays with the bank": "Ne: ulica koju ne kupiš ostaje banci",
+"Free Parking jackpot": "Džekpot besplatnog parkinga",
+"taxes and fines pile up; land on Parking to win them": "porezi i kazne se skupljaju; stani na Parking da ih osvojiš",
+"Land on START": "Stani na START",
+"landing exactly on START pays double": "kad staneš tačno na START, dobijaš duplo",
+"Table & scene": "Sto i scena",
+"🌿 Terrace": "🌿 Terasa",
+"🏮 Kafana night": "🏮 Noć u kafani",
+"❄️ Winter": "❄️ Zima",
+"🌅 Sunset beach": "🌅 Plaža u sumrak",
+"🎰 Casino": "🎰 Kazino",
+"where the game is played (everyone sees the same scene)": "gde se igra (svi vide istu scenu)",
+"Computer players": "Kompjuterski igrači",
+"🙂 Easy": "🙂 Lako",
+"😐 Normal": "😐 Normalno",
+"😈 Hard": "😈 Teško",
+"Easy": "Lako",
+"Normal": "Normalno",
+"Hard": "Teško",
+"how well the 🤖 computer players play": "koliko dobro igraju 🤖 kompjuterski igrači",
+"Relaxed, makes mistakes": "Opušten, pravi greške",
+"Sensible and fair": "Razuman i pošten",
+"Ruthless deal-maker": "Nemilosrdan pregovarač",
+"⭐ Recommended": "⭐ Preporučeno",
+"players change the rules mid-game by voting on new laws": "igrači menjaju pravila tokom igre glasanjem o novim zakonima",
+"Turn timer": "Vreme za potez",
+"out of time: the game moves for you": "kad istekne vreme, igra odigra umesto tebe",
+"Game": "Igra",
+"House rules": "Kućna pravila",
+"(set by the host)": "(podešava domaćin)",
+"Changing an option asks everyone to press Ready again.": "Kad se opcija promeni, svi ponovo pritiskaju Spreman sam.",
+"📤 Share…": "📤 Podeli…",
+"Invite link copied!": "Link za poziv je kopiran!",
+"Select the link and copy it.": "Označi link i kopiraj ga.",
+"playing a game": "igra partiju",
+"in a lobby": "u predvorju",
+"Invite": "Pozovi",
+"None of your friends are online right now.": "Nijedan prijatelj trenutno nije na mreži.",
+"Add friends with 👥 Friends to invite them here in one tap.": "Dodaj prijatelje preko 👥 Prijatelji da ih pozoveš jednim dodirom.",
+"No messages yet. Say hello!": "Još nema poruka. Pozdravi!",
+"Connection lost — reconnecting…": "Veza je prekinuta — ponovo se povezujem…",
+"Trade completed.": "Razmena je završena.",
+"New game started!": "Nova igra je počela!",
+"Invite link": "Link za poziv",
+"QR code for the invite link": "QR kôd za link",
+"Type your name first.": "Prvo upiši ime.",
+"Finish or leave your current game first.": "Prvo završi ili napusti trenutnu igru.",
+"Room codes have 5 characters.": "Kôd sobe ima 5 znakova.",
+"Pawn": "Pion",
+"Bell": "Zvono",
+"Rakija flask": "Čuturica",
+"Tower": "Kula",
+"Guča trumpet": "Truba iz Guče",
+"Tesla coil": "Teslin kalem",
+"Avala tower": "Avalski toranj",
+"Basketball": "Košarkaška lopta",
+"Show names": "Prikaži imena",
+"Make smaller": "Smanji",
+"🔒 jail": "🔒 zatvor",
+"Game over.": "Kraj igre.",
+"You are bankrupt — you can keep watching.": "Bankrotirao si — možeš nastaviti da gledaš.",
+"Declare bankruptcy": "Proglasi bankrot",
+"Auction in progress…": "Aukcija je u toku…",
+"Waiting for": "Na potezu je",
+"You rolled": "Bacio si",
+"— choose your move:": "— izaberi potez:",
+"Forward": "Napred",
+"Backwards": "Nazad",
+"one die": "jedna kocka",
+"both dice": "obe kocke",
+"⚖️ Short-move rent: one-die moves still pay rent on where the full roll would have landed.": "⚖️ Kirija za kratak potez: potez jednom kockom plaća i kiriju za polje do kog bi stigao ceo bacaj.",
+"🎲 Roll for doubles": "🎲 Baci za duple",
+"🃏 Use card": "🃏 Iskoristi kartu",
+"Doubles!": "Duple!",
+"Roll again.": "Baci ponovo.",
+"Your turn.": "Ti si na potezu.",
+"Roll the dice.": "Baci kocke.",
+"🎲 Roll dice": "🎲 Baci kocke",
+"⚖️ Propose a law": "⚖️ Predloži zakon",
+"Pass": "Preskoči",
+"Send to auction": "Pošalji na aukciju",
+"Details": "Detalji",
+"Build, trade, or end your turn.": "Gradi, trguj ili završi potez.",
+"End turn ➜": "Završi potez ➜",
+"⚖️ Waiting for everyone to vote on the new law…": "⚖️ Čekamo da svi glasaju o novom zakonu…",
+"Declare bankruptcy? You will be out of the game.": "Proglasiti bankrot? Ispašćeš iz igre.",
+"You don't own anything yet.": "Još ništa ne poseduješ.",
+"Click any space on the board to see its details.": "Klikni na bilo koje polje na tabli da vidiš detalje.",
+"full set ✓": "ceo komplet ✓",
+"station": "stanica",
+"utility": "preduzeće",
+"MORTGAGED": "POD HIPOTEKOM",
+"🏨 hotel": "🏨 hotel",
+"If you are just visiting, nothing happens. In jail: roll doubles, pay bail, or use a card.": "Ako si samo u poseti, ništa se ne dešava. U zatvoru: baci duple, plati kauciju ili iskoristi kartu.",
+"Free parking — just relax.": "Besplatan parking — samo se opusti.",
+"Go directly to jail. Do not pass START.": "Idi pravo u zatvor. Ne prolaziš START.",
+"Draw a Šansa card.": "Izvuci kartu Šansa.",
+"Draw an Opštinska kasa card.": "Izvuci kartu Opštinska kasa.",
+"Close": "Zatvori",
+"Rent": "Kirija",
+"Rent with full colour set": "Kirija sa celim kompletom",
+"With hotel": "Sa hotelom",
+"House / hotel cost": "Cena kuće / hotela",
+"Rent (Affordable Transportation Act)": "Kirija (Zakon o pristupačnom prevozu)",
+"Owner has 1 station": "Vlasnik ima 1 stanicu",
+"Owner has 1 utility": "Vlasnik ima 1 preduzeće",
+"4 × dice": "4 × kocke",
+"Owner has both": "Vlasnik ima oba",
+"10 × dice": "10 × kocke",
+"TITLE DEED": "VLASNIČKI LIST",
+"STATION": "STANICA",
+"UTILITY": "PREDUZEĆE",
+"Price": "Cena",
+"⚖️ by law": "⚖️ po zakonu",
+"Mortgage value": "Vrednost hipoteke",
+"Pay off mortgage": "Otplata hipoteke",
+"Owner:": "Vlasnik:",
+"For sale at the bank": "Na prodaju u banci",
+"your property": "tvoje imanje",
+"go to jail!": "u zatvor!",
+"nothing (prisons abolished)": "ništa (zatvori ukinuti)",
+"draw a card": "izvuci kartu",
+"no salary going backwards": "nema plate unazad",
+"free parking": "besplatan parking",
+"just visiting": "samo u poseti",
+"⚖️ The laws of GAZDA": "⚖️ Zakoni GAZDE",
+"A vote is under way.": "Glasanje je u toku.",
+"You can propose a law on your own turn.": "Zakon možeš predložiti na svom potezu.",
+"You already proposed a law this turn.": "Već si predložio zakon u ovom potezu.",
+"Wait for the auction to finish.": "Sačekaj da se aukcija završi.",
+"Get out of debt first.": "Prvo izađi iz duga.",
+"Pick a new value below to propose it.": "Izaberi novu vrednost ispod da je predložiš.",
+"amended": "izmenjen",
+"Law book": "Knjiga zakona",
+"No laws changed yet. The game still runs on the original rules.": "Nijedan zakon još nije promenjen. Igra se po originalnim pravilima.",
+"Propose": "Predloži",
+"ONE-TIME ACT PROPOSED": "PREDLOŽEN JEDNOKRATNI AKT",
+"NEW LAW PROPOSED": "PREDLOŽEN NOVI ZAKON",
+"👍 Yes": "👍 Za",
+"👎 No": "👎 Protiv",
+"Waiting for votes…": "Čekamo glasove…",
+"You voted yes. Waiting for the others…": "Glasao si za. Čekamo ostale…",
+"You voted no. Waiting for the others…": "Glasao si protiv. Čekamo ostale…",
+"Money": "Novac",
+"Property": "Imanja",
+"Movement": "Kretanje",
+"Dice & jail": "Kocke i zatvor",
+"Lawmaking": "Donošenje zakona",
+"One-time acts": "Jednokratni akti",
+"No limit": "Bez ograničenja",
+"None": "Nema",
+"Open": "Otvoreni",
+"Abolished": "Ukinuti",
+"1 try": "1 pokušaj",
+"More than half": "Više od pola",
+"Two thirds": "Dve trećine",
+"Everyone": "Svi",
+"more than half": "više od pola",
+"two thirds": "dve trećine",
+"everyone": "svi",
+"Free all prisoners": "Oslobodi sve zatvorenike",
+"Cancel all debts": "Otpiši sve dugove",
+"Seize mortgaged land": "Oduzmi založena imanja",
+"AUCTION": "AUKCIJA",
+"Highest bid:": "Najviša ponuda:",
+"No bids yet": "Još nema ponuda",
+"Your bid": "Tvoja ponuda",
+"Bid": "Ponudi",
+"🤝 Propose a trade": "🤝 Predloži razmenu",
+"Trade with": "Razmena sa",
+"Properties with buildings in their colour set can't be traded until the buildings are sold.": "Imanja sa zgradama u kompletu ne mogu se menjati dok se zgrade ne prodaju.",
+"Cancel": "Otkaži",
+"Send offer": "Pošalji ponudu",
+"You give": "Ti daješ",
+"No tradable properties": "Nema imanja za razmenu",
+"Offer sent.": "Ponuda je poslata.",
+"You cannot trade right now.": "Sada ne možeš da trguješ.",
+"A trade is already waiting for an answer.": "Jedna razmena već čeka odgovor.",
+"nothing": "ništa",
+"Withdraw": "Povuci",
+"You get": "Dobijaš",
+"Decline": "Odbij",
+"Accept": "Prihvati",
+"Game over": "Kraj igre",
+"Congratulations — you own the town.": "Čestitamo — grad je tvoj.",
+"Better luck next time.": "Više sreće sledeći put.",
+"New game": "Nova igra",
+"▶ Resume game": "▶ Nastavi igru",
+"Settings": "Podešavanja",
+"How to play": "Kako se igra",
+"Restart": "Ispočetka",
+"Leave game": "Napusti igru",
+"Propose and vote": "Predlaži i glasaj",
+"Lo-fi & ambient": "Lo-fi i ambijent",
+"Sound, camera, graphics": "Zvuk, kamera, grafika",
+"All the rules": "Sva pravila",
+"Start a fresh game": "Počni novu igru",
+"Back to the home page": "Nazad na početnu",
+"Restart the game? Everyone goes back to START with 1500 din and all properties return to the bank.": "Početi ispočetka? Svi se vraćaju na START sa 1500 din, a sva imanja se vraćaju banci.",
+"Leave this game and go back to the start screen?": "Napustiti igru i vratiti se na početni ekran?",
+"Leave the game? You will be declared bankrupt and your properties go back to the bank.": "Napustiti igru? Bićeš proglašen bankrotom, a tvoja imanja se vraćaju banci.",
+"Leave this game?": "Napustiti ovu igru?",
+"Leave": "Napusti",
+"Remove": "Ukloni",
+"Yes": "Da",
+"Sound effects volume": "Jačina zvučnih efekata",
+"Dice, money, stamps, sirens…": "Kocke, novac, pečati, sirene…",
+"Music volume": "Jačina muzike",
+"Also in the 🎵 music player": "Takođe u 🎵 muzičkom plejeru",
+"Sound effects": "Zvučni efekti",
+"Dice, money, stamps and other game sounds": "Kocke, novac, pečati i drugi zvuci igre",
+"Dice animation": "Animacija kocki",
+"Full": "Puna",
+"Quick": "Brza",
+"Off shows the roll as a message": "Ne: bacanje se prikazuje kao poruka",
+"Graphics": "Grafika",
+"High": "Visoka",
+"Balanced": "Srednja",
+"Low": "Niska",
+"Lower it if the game feels slow": "Smanji ako igra radi sporo",
+"Follow camera": "Kamera prati figuru",
+"Zoom in on a moving piece, then return to your view": "Približi se figuri koja se kreće, pa se vrati na tvoj pogled",
+"Camera auto-return": "Automatski povratak kamere",
+"After you move the camera, it glides back to the board view 5 seconds later": "Kad pomeriš kameru, posle 5 sekundi se sama vrati na pogled na tablu",
+"City life": "Život u gradu",
+"Cars, birds, boats, plus a blimp, planes and fireworks now and then": "Automobili, ptice, brodovi, a s vremena na vreme cepelin, avioni i vatromet",
+"Done": "Gotovo",
+"← Back": "← Nazad",
+"Match rules": "Pravila partije",
+"This is Nomicopoly: rules change only by a vote. Open": "Ovo je Nomicopoly: pravila se menjaju samo glasanjem. Otvori",
+"⚖️ Laws": "⚖️ Zakoni",
+"on your turn to propose a change.": "na svom potezu da predložiš promenu.",
+"A street nobody buys goes up for auction.": "Ulica koju niko ne kupi ide na aukciju.",
+"Skip auctions: a street you don't buy stays with the bank.": "Bez aukcija: ulica koju ne kupiš ostaje banci.",
+"🎵 Music": "🎵 Muzika",
+"Previous": "Prethodna",
+"Pause": "Pauza",
+"Play": "Pusti",
+"Next": "Sledeća",
+"Shuffle": "Nasumično",
+"⏸ Pause": "⏸ Pauza",
+"▶ Play": "▶ Pusti",
+"🔀 Shuffle": "🔀 Nasumično",
+"Ambient": "Ambijent",
+"Music (off)": "Muzika (isključena)",
+"Original lo-fi and ambient music, composed live by your browser: every loop is a little different, so it never repeats exactly.": "Originalna lo-fi i ambijentalna muzika koju tvoj pregledač komponuje uživo: svaka petlja je malo drugačija, pa se nikad ne ponavlja potpuno isto.",
+"Got it": "Razumem",
+"Kafana at 3 AM": "Kafana u 3 ujutru",
+"Rainy Dorćol": "Kišni Dorćol",
+"Skadarlija Stroll": "Šetnja Skadarlijom",
+"Tram No. 2": "Tramvaj broj 2",
+"Ada Sunday": "Nedelja na Adi",
+"Zemun Quay": "Zemunski kej",
+"Coffee at Kalemegdan": "Kafa na Kalemegdanu",
+"Late Bus 26": "Noćna dvadesetšestica",
+"Night Shift at the Bank": "Noćna smena u banci",
+"Danube Drift": "Niz Dunav",
+"Avala Fog": "Magla na Avali",
+"Fruška Gora Morning": "Jutro na Fruškoj gori",
+"Sava Night": "Noć na Savi",
+"Ušće Lights": "Svetla Ušća",
+"Snow on Knez Mihailova": "Sneg u Knez Mihailovoj",
+"Kosančićev Venac Rain": "Kiša na Kosančićevom vencu",
+"Lo-fi · Rhodes and vibraphone": "Lo-fi · rodes i vibrafon",
+"Lo-fi · rain on the window": "Lo-fi · kiša na prozoru",
+"Lo-fi · nylon guitar": "Lo-fi · klasična gitara",
+"Lo-fi · flute and keys": "Lo-fi · flauta i klavijature",
+"Lo-fi · kalimba": "Lo-fi · kalimba",
+"Lo-fi · late-evening vibes": "Lo-fi · kasno veče",
+"Lo-fi · soft piano": "Lo-fi · nežan klavir",
+"Lo-fi · night flute": "Lo-fi · noćna flauta",
+"Lo-fi · jazzy guitar": "Lo-fi · džez gitara",
+"Ambient · slow water": "Ambijent · spora voda",
+"Ambient · dark and misty": "Ambijent · tamno i maglovito",
+"Ambient · bright meadow": "Ambijent · sunčana livada",
+"Ambient · city at night": "Ambijent · grad noću",
+"Ambient · gentle pulse": "Ambijent · blag puls",
+"Ambient · music box": "Ambijent · muzička kutija",
+"Ambient · rain and pads": "Ambijent · kiša i pedovi",
+"🎲 Game invite": "🎲 Poziv u igru",
+"invites you to play GAZDA in room": "te poziva da igrate GAZDU u sobi",
+"Not now": "Ne sada",
+"Join room": "Uđi u sobu",
+"Give this code to a friend, or type theirs below to send a friend request.": "Daj ovaj kôd prijatelju ili upiši njegov ispod da pošalješ zahtev za prijateljstvo.",
+"Send request": "Pošalji zahtev",
+"Friend requests": "Zahtevi za prijateljstvo",
+"No friends yet. Share your code to get started.": "Još nemaš prijatelja. Podeli svoj kôd da počneš.",
+"Copy": "Kopiraj",
+"FRIEND CODE": "KÔD PRIJATELJA",
+"Friend code": "Kôd prijatelja",
+"Remove friend": "Ukloni prijatelja",
+"Friend": "Prijatelj",
+"Offline": "Van mreže",
+"Online": "Na mreži",
+"In a lobby": "U predvorju",
+"Playing a game": "Igra partiju",
+"Friend code clash, please reload.": "Sukob kodova, osveži stranicu.",
+"Friend code copied!": "Kôd je kopiran!",
+"Friend codes have 6 characters.": "Kôd prijatelja ima 6 znakova.",
+"your friend": "tvog prijatelja",
+"Friend request sent.": "Zahtev za prijateljstvo je poslat.",
+"Bad profile.": "Neispravan profil.",
+"This profile is in use elsewhere.": "Ovaj profil se koristi negde drugde.",
+"Not ready yet, try again.": "Još nije spremno, pokušaj ponovo.",
+"That is your own friend code.": "To je tvoj kôd.",
+"You are already friends.": "Već ste prijatelji.",
+"Not ready yet.": "Još nije spremno.",
+"That player is not known any more.": "Taj igrač više nije poznat.",
+"Open a room first, then invite friends to it.": "Prvo otvori sobu, pa pozovi prijatelje.",
+"You can only invite friends.": "Možeš pozvati samo prijatelje.",
+"That friend is offline right now.": "Taj prijatelj trenutno nije na mreži.",
+"Already in a room. Reload the page first.": "Već si u sobi. Prvo osveži stranicu.",
+"You are not in a room.": "Nisi u sobi.",
+"Someone in this room already has that name.": "Neko u ovoj sobi već ima to ime.",
+"This game has already started.": "Ova igra je već počela.",
+"A vote is already under way.": "Glasanje je već u toku.",
+"Already mortgaged.": "Već je pod hipotekom.",
+"Another trade is already waiting for an answer.": "Druga razmena već čeka odgovor.",
+"Bad request.": "Neispravan zahtev.",
+"Bad trade.": "Neispravna razmena.",
+"Bankrupt players cannot vote.": "Bankrotirani igrači ne mogu da glasaju.",
+"Build evenly: add houses to your other properties in this group first.": "Gradi ravnomerno: prvo dodaj kuće na ostala imanja u ovoj grupi.",
+"Computer players can only join before the game starts.": "Kompjuterski igrači mogu da uđu samo pre početka igre.",
+"Enter a whole number.": "Upiši ceo broj.",
+"Finish your move first.": "Prvo završi potez.",
+"Get out of debt before you make laws.": "Izađi iz duga pre nego što donosiš zakone.",
+"It is not mortgaged.": "Nije pod hipotekom.",
+"Match options can only be changed before the game starts.": "Podešavanja partije mogu se menjati samo pre početka igre.",
+"Money amounts must be whole numbers.": "Iznosi moraju biti celi brojevi.",
+"Nomicopoly mode is off for this game.": "Nomicopoly je isključen u ovoj igri.",
+"Only the host can add computer players.": "Samo domaćin može da dodaje kompjuterske igrače.",
+"Only the host can change the match options.": "Samo domaćin može da menja podešavanja partije.",
+"Only the host can remove players.": "Samo domaćin može da uklanja igrače.",
+"Only the host can restart the game.": "Samo domaćin može da pokrene igru ispočetka.",
+"Only the host can start the game.": "Samo domaćin može da počne igru.",
+"Pay off the mortgages in this colour group first.": "Prvo otplati hipoteke u ovoj grupi.",
+"Pick a player to trade with.": "Izaberi igrača za razmenu.",
+"Sell all buildings in this colour group first.": "Prvo prodaj sve zgrade u ovoj grupi.",
+"Sell evenly: sell from the other properties in this group first.": "Prodaji ravnomerno: prvo prodaj sa ostalih imanja u ovoj grupi.",
+"Slow down a little.": "Malo sporije.",
+"Someone else already has that colour.": "Neko drugi već ima tu boju.",
+"Someone else already has that piece.": "Neko drugi već ima tu figuru.",
+"That is already the law.": "To je već zakon.",
+"That is not a property.": "To nije imanje.",
+"That law or value does not exist.": "Taj zakon ili vrednost ne postoji.",
+"That move is not available.": "Taj potez nije moguć.",
+"That option is not available.": "Ta opcija nije dostupna.",
+"That player is not in the game.": "Taj igrač nije u igri.",
+"The bank does not have 4 houses to replace the hotel. Sell a hotel elsewhere first or wait.": "Banka nema 4 kuće da zameni hotel. Prvo prodaj hotel negde drugde ili sačekaj.",
+"The bank has no hotels left.": "Banci su ponestali hoteli.",
+"The bank has no houses left.": "Banci su ponestale kuće.",
+"The game has already started.": "Igra je već počela.",
+"The game has not started yet.": "Igra još nije počela.",
+"The game is not running.": "Igra nije u toku.",
+"The trade is empty.": "Razmena je prazna.",
+"There is no auction running.": "Nema aukcije u toku.",
+"There is no move to choose right now.": "Sada nema poteza za izbor.",
+"There is no trade waiting for you.": "Nijedna razmena te ne čeka.",
+"There is nothing built here.": "Ovde ništa nije izgrađeno.",
+"There is nothing to auction right now.": "Sada nema ničeg za aukciju.",
+"There is nothing to buy right now.": "Sada nema ničeg za kupovinu.",
+"There is nothing to vote on.": "Nema ničeg za glasanje.",
+"This is Nomicopoly: rules only change by a vote. Propose it in ⚖️ Laws on your turn.": "Ovo je Nomicopoly: pravila se menjaju samo glasanjem. Predloži promenu u ⚖️ Zakonima na svom potezu.",
+"This property already has a hotel.": "Ovo imanje već ima hotel.",
+"Two players have the same piece or colour. Pick different ones first.": "Dva igrača imaju istu figuru ili boju. Prvo izaberite različite.",
+"Unknown colour.": "Nepoznata boja.",
+"Unknown piece.": "Nepoznata figura.",
+"Unknown player.": "Nepoznat igrač.",
+"Use the card before rolling.": "Iskoristi kartu pre bacanja.",
+"Wait for the vote on the new law to finish.": "Sačekaj da se završi glasanje o novom zakonu.",
+"You are in debt. Raise money or declare bankruptcy before ending your turn.": "U dugu si. Nabavi novac ili proglasi bankrot pre kraja poteza.",
+"You are in debt. Sell buildings or mortgage property first, or declare bankruptcy.": "U dugu si. Prvo prodaj zgrade ili stavi imanje pod hipoteku, ili proglasi bankrot.",
+"You are not in jail.": "Nisi u zatvoru.",
+"You are not in this game.": "Nisi u ovoj igri.",
+"You are out of the game.": "Ispao si iz igre.",
+"You can only build on city/street properties.": "Graditi možeš samo na ulicama.",
+"You can only change your piece before the game starts.": "Figuru možeš menjati samo pre početka igre.",
+"You can only pay bail before rolling.": "Kauciju možeš platiti samo pre bacanja.",
+"You can only remove players who have disconnected.": "Možeš ukloniti samo igrače koji su se isključili.",
+"You can propose one law per turn.": "Možeš predložiti jedan zakon po potezu.",
+"You cannot do that now.": "Sada to ne možeš.",
+"You cannot roll right now.": "Sada ne možeš da bacaš.",
+"You cannot trade now.": "Sada ne možeš da trguješ.",
+"You do not own that.": "To nije tvoje.",
+"You have already voted.": "Već si glasao.",
+"You have no open trade offer.": "Nemaš otvorenu ponudu za razmenu.",
+"You have no “Get out of jail free” card.": "Nemaš kartu „Izlazak iz zatvora“.",
+"You need at least 2 players.": "Potrebna su najmanje 2 igrača.",
+"The game has started! Good luck.": "Igra je počela! Srećno.",
+"Trade cancelled — something changed since it was offered.": "Razmena je otkazana — nešto se promenilo od ponude.",
+"🕊️ Amnesty declared — but the jail was empty.": "🕊️ Amnestija proglašena — ali zatvor je bio prazan.",
+"🧾 Debt relief declared — but nobody was in debt.": "🧾 Otpis dugova proglašen — ali niko nije bio u dugu.",
+"🏛️ Eminent domain declared — but nothing was mortgaged.": "🏛️ Eksproprijacija proglašena — ali ništa nije bilo pod hipotekom.",
+"RENT": "KIRIJA",
+"BAIL": "KAUCIJA",
+"TAX": "POREZ",
+"JACKPOT!": "DŽEKPOT!",
+"SOLD": "PRODATO",
+"FULL SET!": "CEO KOMPLET!",
+"PAID OFF": "OTPLAĆENO",
+"BANKRUPT": "BANKROT",
+"ACT PASSED": "AKT USVOJEN",
+"NEW LAW": "NOVI ZAKON",
+"REJECTED": "ODBIJEN",
+"GAZDA BANKA": "GAZDA BANKA",
+"JAIL": "ZATVOR",
+"GO TO JAIL": "U ZATVOR",
+"FREE!": "SLOBODAN!",
+"PAYDAY": "PLATA",
+"BOUGHT": "KUPLJENO",
+"Brown": "Braon",
+"Light blue": "Svetloplave",
+"Pink": "Roze",
+"Orange": "Narandžaste",
+"Red": "Crvene",
+"Yellow": "Žute",
+"Green": "Zelene",
+"Dark blue": "Tamnoplave",
+"START salary": "Plata na STARTU",
+"Paid when you pass START.": "Isplaćuje se kad prođeš START.",
+"Basic income": "Osnovni prihod",
+"Every player gets this from the bank at the start of their turn.": "Svaki igrač ovo dobija od banke na početku svog poteza.",
+"Wealth tax on START": "Porez na bogatstvo na STARTU",
+"When you pass START you pay this share of your cash.": "Kad prođeš START, plaćaš ovaj deo svoje gotovine.",
+"Taxes": "Porezi",
+"Income tax and luxury tax are multiplied by this.": "Porez na dohodak i porez na luksuz se množe ovim.",
+"Card money": "Novac sa karata",
+"Money won or paid on Šansa and Opštinska kasa cards is multiplied by this.": "Novac koji dobiješ ili platiš na kartama Šansa i Opštinska kasa množi se ovim.",
+"Taxes and fines go into a pot; landing on Parking wins it.": "Porezi i kazne idu u kasu; ko stane na Parking, osvaja je.",
+"Tourism grant": "Turistička subvencija",
+"Landing on Free Parking pays you this from the bank.": "Kad staneš na besplatan parking, banka ti isplaćuje ovo.",
+"Land on START pays double": "Stajanje na START plaća duplo",
+"Landing exactly on START pays the salary twice.": "Kad staneš tačno na START, dobijaš platu dvaput.",
+"Property prices": "Cene imanja",
+"What streets, stations and utilities cost to buy from the bank.": "Koliko ulice, stanice i preduzeća koštaju kod banke.",
+"Every rent is multiplied by this.": "Svaka kirija se množi ovim.",
+"Robin Hood rent": "Robin Hud kirija",
+"This share of every rent goes to the poorest other player instead of the owner.": "Ovaj deo svake kirije ide najsiromašnijem drugom igraču umesto vlasniku.",
+"Rent from jail": "Kirija iz zatvora",
+"Owners who are in jail still collect rent.": "Vlasnici u zatvoru i dalje naplaćuju kiriju.",
+"Building costs": "Cena gradnje",
+"Houses and hotels cost this much of the normal price.": "Kuće i hoteli koštaju ovoliko od normalne cene.",
+"Affordable Transportation Act": "Zakon o pristupačnom prevozu",
+"Rent at every station is a flat 25 din, however many stations the owner has.": "Kirija na svakoj stanici je fiksnih 25 din, bez obzira na to koliko stanica vlasnik ima.",
+"Small Business Encouragement Act": "Zakon o podsticaju malog biznisa",
+"Build houses and hotels without owning the whole colour group (still build evenly on the streets you own).": "Gradi kuće i hotele bez cele grupe boja (i dalje ravnomerno na ulicama koje imaš).",
+"Rent control": "Kontrola kirija",
+"No rent may be higher than this.": "Nijedna kirija ne sme biti veća od ovoga.",
+"Property tax": "Porez na imovinu",
+"At the end of every round, owners pay this for each property they own.": "Na kraju svakog kruga vlasnici plaćaju ovo za svako imanje.",
+"Move backwards": "Kretanje unazad",
+"After rolling, you may move backwards instead of forwards (no salary for passing START backwards).": "Posle bacanja možeš ići unazad umesto unapred (nema plate za prolazak START-a unazad).",
+"Move one die": "Pomeri jednu kocku",
+"After rolling, you may move by just one of the two dice instead of their total.": "Posle bacanja možeš se pomeriti za samo jednu od dve kocke umesto za zbir.",
+"Short-move rent": "Kirija za kratak potez",
+"If you move by just one die, you also pay any rent owed on the space the full roll would have reached.": "Ako se pomeriš za jednu kocku, plaćaš i kiriju za polje do kog bi stigao ceo bacaj.",
+"Casus belli": "Casus belli",
+"When you land on a space with other pieces, you take this much from each of them.": "Kad staneš na polje sa drugim figurama, od svake uzimaš ovoliko.",
+"The Room and Board Act": "Zakon o smeštaju i ishrani",
+"THE MILITARY tours the board: at the end of every round it moves forward by one die from START, and the owner of the property it lands on pays the rent to the Defense Budget.": "VOJSKA obilazi tablu: na kraju svakog kruga ide napred za jednu kocku od STARTA, a vlasnik imanja na koje stane plaća kiriju budžetu za odbranu.",
+"Doubles roll again": "Duple — baci ponovo",
+"Rolling doubles gives you another roll.": "Kad baciš duple, bacaš još jednom.",
+"Doubles bonus": "Bonus za duple",
+"The bank pays you this every time you roll doubles.": "Banka ti ovo plaća svaki put kad baciš duple.",
+"Three doubles → jail": "Tri duple → zatvor",
+"Rolling doubles three times in a row sends you to jail.": "Tri duple zaredom te šalju u zatvor.",
+"Prisons": "Zatvori",
+"Off abolishes jail: nobody can be sent there, and everyone inside walks free.": "Ukidanje zatvora: niko ne može tamo da ode, a svi unutra izlaze na slobodu.",
+"Jail sentence": "Zatvorska kazna",
+"Tries at rolling doubles before you must pay bail.": "Broj pokušaja za duple pre nego što moraš da platiš kauciju.",
+"Bail": "Kaucija",
+"What it costs to get out of jail.": "Koliko košta izlazak iz zatvora.",
+"Jail visiting fee": "Taksa za posetu zatvoru",
+"Landing on \"Just visiting\" costs this.": "Stajanje na „Samo u poseti“ košta ovoliko.",
+"Lawmaker bonus": "Bonus zakonodavca",
+"Paid by the bank to whoever proposed a law that passes.": "Banka isplaćuje predlagaču zakona koji je usvojen.",
+"Sunlight Is the Best Disinfectant Act": "Zakon o transparentnosti",
+"When a law passes, its two sponsors (the proposer and the first player to vote yes) each pay this to the bank.": "Kad zakon prođe, njegova dva sponzora (predlagač i prvi igrač koji je glasao za) plaćaju ovo banci.",
+"Votes needed": "Potrebni glasovi",
+"How many players must vote yes for a law to pass. Yes, this law can change too.": "Koliko igrača mora da glasa za da bi zakon prošao. Da, i ovaj zakon može da se promeni.",
+"The Liquidity Act": "Zakon o likvidnosti",
+"Every player immediately receives this from the bank. A one-time payment.": "Svaki igrač odmah dobija ovo od banke. Jednokratna isplata.",
+"Amnesty Act": "Zakon o amnestiji",
+"Everyone in jail is released at once.": "Svi u zatvoru se odmah puštaju.",
+"Debt Relief Act": "Zakon o otpisu dugova",
+"The bank pays off every debt, bringing players in the red back to 0 din.": "Banka plaća sve dugove i vraća igrače u minusu na 0 din.",
+"Eminent Domain Act": "Zakon o eksproprijaciji",
+"The bank takes back every mortgaged property. Owners keep the money they borrowed.": "Banka uzima nazad svako imanje pod hipotekom. Vlasnici zadržavaju pozajmljeni novac.",
+"Advance to START. Collect 200 din.": "Idi na START. Naplati 200 din.",
+"Weekend at the fortress: advance to Petrovaradin. If you pass START, collect 200 din.": "Vikend na tvrđavi: idi na Petrovaradin. Ako prođeš START, naplati 200 din.",
+"Visit the Smederevo fortress: advance to Smederevo. If you pass START, collect 200 din.": "Poseti Smederevsku tvrđavu: idi na Smederevo. Ako prođeš START, naplati 200 din.",
+"Take a walk by the river: advance to Beograd na vodi.": "Prošetaj pored reke: idi na Beograd na vodi.",
+"Catch the train at Stanica Subotica. If you pass START, collect 200 din.": "Uhvati voz na Stanici Subotica. Ako prođeš START, naplati 200 din.",
+"Advance to the nearest station. If it is owned, pay the owner twice the rent.": "Idi na najbližu stanicu. Ako ima vlasnika, plati mu duplu kiriju.",
+"Advance to the nearest utility. If it is owned, roll the dice and pay the owner 10× the result.": "Idi na najbliže preduzeće. Ako ima vlasnika, baci kocke i plati mu 10× rezultat.",
+"The bank pays you a dividend of 50 din.": "Banka ti isplaćuje dividendu od 50 din.",
+"Get out of jail free. Keep this card until you need it.": "Izlazak iz zatvora besplatno. Čuvaj ovu kartu dok ti ne zatreba.",
+"Go back 3 spaces.": "Vrati se 3 polja nazad.",
+"General repairs on all your property: pay 25 din per house and 100 din per hotel.": "Opšte popravke na svim imanjima: plati 25 din po kući i 100 din po hotelu.",
+"Parking ticket in Knez Mihailova: pay 15 din.": "Kazna za parkiranje u Knez Mihailovoj: plati 15 din.",
+"You were elected president of the house council. Pay every player 50 din.": "Izabran si za predsednika kućnog saveta. Plati svakom igraču 50 din.",
+"Your construction loan matures. Collect 150 din.": "Dospeo ti je građevinski kredit. Naplati 150 din.",
+"Bank error in your favour. Collect 200 din.": "Greška banke u tvoju korist. Naplati 200 din.",
+"Dentist bill: pay 50 din.": "Račun od zubara: plati 50 din.",
+"You sold your old Yugo. Collect 50 din.": "Prodao si stari Jugo. Naplati 50 din.",
+"Holiday fund matures. Collect 100 din.": "Dospeo ti je fond za odmor. Naplati 100 din.",
+"Tax refund. Collect 20 din.": "Povraćaj poreza. Naplati 20 din.",
+"It is your slava! Collect 10 din from every player.": "Slava ti je! Naplati 10 din od svakog igrača.",
+"Life insurance matures. Collect 100 din.": "Dospelo ti je životno osiguranje. Naplati 100 din.",
+"Hospital fees: pay 100 din.": "Bolnički troškovi: plati 100 din.",
+"School fees: pay 50 din.": "Školarina: plati 50 din.",
+"Consulting fee. Collect 25 din.": "Honorar za savetovanje. Naplati 25 din.",
+"Street repairs: pay 40 din per house and 115 din per hotel.": "Popravka ulica: plati 40 din po kući i 115 din po hotelu.",
+"Second place at the rakija festival. Collect 10 din.": "Drugo mesto na festivalu rakije. Naplati 10 din.",
+"Your aunt in Vienna left you 100 din.": "Tetka iz Beča ti je ostavila 100 din."
+};
+
+// Text with names or amounts in it: English template ({} = a value) → Serbian ({1}, {2}… = those values).
+export const SR_PATTERNS = [
+["{} (you)", "{1} (ti)"],
+[
+"{} din",
+"{1} din"
+],
+[
+"−{} din",
+"−{1} din"
+],
+[
+"+{} din",
+"+{1} din"
+],
+[
+"{} tries",
+"{1} pokušaja"
+],
+[
+"{} each",
+"{1} po imanju"
+],
+[
+"Everyone gets {}",
+"Svi dobijaju {1}"
+],
+[
+"Waiting for {} to start the game…",
+"Čekamo da {1} počne igru…"
+],
+[
+"Waiting for {} to answer your trade…",
+"Čekamo da {1} odgovori na tvoju ponudu…"
+],
+[
+"Waiting for {} to be ready.",
+"Čekamo da {1} bude spreman."
+],
+[
+"Waiting for {}…",
+"Čekamo: {1}…"
+],
+[
+"Start game ({} players)",
+"Počni igru ({1} igrača)"
+],
+[
+"Taken by {}",
+"Zauzeo/la {1}"
+],
+[
+"taken · {}",
+"zauzeto · {1}"
+],
+[
+"Colour {}",
+"Boja {1}"
+],
+[
+"Or tell them the room code {}.",
+"Ili im reci kôd sobe {1}."
+],
+[
+"{} rolled {} + {} = {}",
+"{1} je bacio {2} + {3} = {4}"
+],
+[
+"{} went bankrupt!",
+"{1} je bankrotirao!"
+],
+[
+"🅿️ {} won the Free Parking jackpot: {}!",
+"🅿️ {1} osvaja džekpot besplatnog parkinga: {2}!"
+],
+[
+"🅿️ Free Parking jackpot: {}",
+"🅿️ Džekpot besplatnog parkinga: {1}"
+],
+[
+"Remove {}? Their properties go back to the bank.",
+"Ukloniti igrača {1}? Njegova imanja se vraćaju banci."
+],
+[
+"You owe {}. Sell buildings or mortgage property (right panel), or declare bankruptcy.",
+"Duguješ {1}. Prodaj zgrade ili stavi imanje pod hipoteku (panel Moja imanja), ili proglasi bankrot."
+],
+[
+"{} · +{} at START",
+"{1} · +{2} na STARTU"
+],
+[
+"+{} at START",
+"+{1} na STARTU"
+],
+[
+"Forward {} to {}",
+"Napred {1} do: {2}"
+],
+[
+"Backwards {} to {}",
+"Nazad {1} do: {2}"
+],
+[
+"You're in jail (try {} of {}). Roll doubles to get out, or pay.",
+"U zatvoru si (pokušaj {1} od {2}). Baci duple da izađeš, ili plati."
+],
+[
+"Pay {}",
+"Plati {1}"
+],
+[
+"is for sale — {}",
+"je na prodaju — {1}"
+],
+[
+"Buy for {}",
+"Kupi za {1}"
+],
+[
+"You need {} more. Mortgage something first, or auction it.",
+"Treba ti još {1}. Prvo stavi nešto pod hipoteku ili ga pošalji na aukciju."
+],
+[
+"Bank: {} houses · {} hotels left",
+"Banka: preostalo {1} kuća · {2} hotela"
+],
+[
+"{}/{} of set",
+"{1}/{2} iz kompleta"
+],
+[
+"+ House ({})",
+"+ Kuća ({1})"
+],
+[
+"+ Hotel ({})",
+"+ Hotel ({1})"
+],
+[
+"Sell building (+{})",
+"Prodaj zgradu (+{1})"
+],
+[
+"Mortgage (+{})",
+"Hipoteka (+{1})"
+],
+[
+"Unmortgage (−{})",
+"Otplati hipoteku (−{1})"
+],
+[
+"Collect {} every time you pass here.",
+"Naplati {1} svaki put kad prođeš ovde."
+],
+[
+"Pay {} to the bank.",
+"Plati {1} banci."
+],
+[
+"With 1 house",
+"Sa 1 kućom"
+],
+[
+"With {} houses",
+"Sa {1} kuće"
+],
+[
+"Owner has {} stations",
+"Vlasnik ima {1} stanice"
+],
+[
+"⚖️ Rents are at {}% by law.",
+"⚖️ Kirije su na {1}% po zakonu."
+],
+[
+"{} (mortgaged){}",
+"{1} (pod hipotekom){2}"
+],
+[
+"for sale · {}",
+"na prodaju · {1}"
+],
+[
+"{}'s · mortgaged, no rent",
+"{1} · pod hipotekom, bez kirije"
+],
+[
+"rent {} to {}",
+"kirija {1} igraču {2}"
+],
+[
+"tax {}",
+"porez {1}"
+],
+[
+"collect {}",
+"naplati {1}"
+],
+[
+"jackpot {}",
+"džekpot {1}"
+],
+[
+"visiting fee {}",
+"taksa za posetu {1}"
+],
+[
+"Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with {} saying yes, and the proposer earns {}.",
+"Nomicopoly: na svom potezu možeš predložiti jednu promenu. Svi glasaju; prolazi kad je za: {1}, a predlagač dobija {2}."
+],
+[
+"Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with {} saying yes.",
+"Nomicopoly: na svom potezu možeš predložiti jednu promenu. Svi glasaju; prolazi kad je za: {1}."
+],
+[
+": {} → {}",
+": {1} → {2}"
+],
+[
+": {}",
+": {1}"
+],
+[
+"proposed by {}, passed {}–{}",
+"predložio {1}, usvojen {2}–{3}"
+],
+[
+"Propose {}: {}? It happens once if the vote passes.",
+"Predložiti {1}: {2}? Desiće se jednom ako glasanje prođe."
+],
+[
+"Propose a new law — {}: {} → {}? Everyone will vote on it.",
+"Predložiti novi zakon — {1}: {2} → {3}? Svi će glasati."
+],
+[
+"{} proposes:",
+"{1} predlaže:"
+],
+[
+"Yes {}",
+"Za {1}"
+],
+[
+"No {}",
+"Protiv {1}"
+],
+[
+"· needs {} of {}",
+"· potrebno {1} od {2}"
+],
+[
+"{} drew:",
+"{1} izvlači:"
+],
+[
+"(list price {})",
+"(cena {1})"
+],
+[
+"You have {}. The auction ends a few seconds after the last bid.",
+"Imaš {1}. Aukcija se završava nekoliko sekundi posle poslednje ponude."
+],
+[
+"{} gives",
+"{1} daje"
+],
+[
+"🤝 Trade offer from {}",
+"🤝 Ponuda za razmenu od: {1}"
+],
+[
+"{} is the GAZDA!",
+"{1} je GAZDA!"
+],
+[
+"· {} players · ⚖️ Nomicopoly",
+"· {1} igrača · ⚖️ Nomicopoly"
+],
+[
+"· {} players",
+"· {1} igrača"
+],
+[
+"Playing: {}",
+"Svira: {1}"
+],
+[
+"Only {} can",
+"Samo {1} može"
+],
+[
+"Music: {}",
+"Muzika: {1}"
+],
+[
+"{} · playing",
+"{1} · svira"
+],
+[
+"{} · paused",
+"{1} · pauzirano"
+],
+[
+"👥 {} sent you a friend request.",
+"👥 {1} ti šalje zahtev za prijateljstvo."
+],
+[
+"👥 {} accepted your friend request!",
+"👥 {1} je prihvatio tvoj zahtev za prijateljstvo!"
+],
+[
+"code {}",
+"kôd {1}"
+],
+[
+"Your friends ({})",
+"Tvoji prijatelji ({1})"
+],
+[
+"Your code is {}",
+"Tvoj kôd je {1}"
+],
+[
+"Friend request sent to {}.",
+"Zahtev za prijateljstvo je poslat igraču {1}."
+],
+[
+"You and {} are now friends.",
+"Ti i {1} ste sada prijatelji."
+],
+[
+"Invite sent to {}.",
+"Poziv je poslat: {1}."
+],
+[
+"{} · room {}",
+"{1} · soba {2}"
+],
+[
+"Remove {}",
+"Ukloni {1}"
+],
+[
+"No player with code {} has been online since the server started. Ask them to open the game, then try again.",
+"Nijedan igrač sa kodom {1} nije bio na mreži od pokretanja servera. Zamoli ga da otvori igru, pa pokušaj ponovo."
+],
+[
+"Room {} does not exist (rooms vanish when the server restarts).",
+"Soba {1} ne postoji (sobe nestaju kad se server ponovo pokrene)."
+],
+[
+"This room is full ({} players).",
+"Soba je puna ({1} igrača)."
+],
+[
+"{}: sell the buildings in its colour group before trading it.",
+"{1}: prodaj zgrade u njegovoj grupi pre razmene."
+],
+[
+"{} does not have {}.",
+"{1} nema {2}."
+],
+[
+"{} no longer owns everything in this offer.",
+"{1} više nema sve iz ove ponude."
+],
+[
+"A building costs {}.",
+"Zgrada košta {1}."
+],
+[
+"Bail is {}.",
+"Kaucija je {1}."
+],
+[
+"Paying off the mortgage costs {}.",
+"Otplata hipoteke košta {1}."
+],
+[
+"There are already {} players in the room.",
+"U sobi već ima {1} igrača."
+],
+[
+"You need {} — you have {}. Mortgage something or let it go to auction.",
+"Treba ti {1} — imaš {2}. Stavi nešto pod hipoteku ili ga pusti na aukciju."
+],
+[
+"You need all {} properties first.",
+"Prvo ti trebaju sva imanja ove boje ({1})."
+],
+[
+"You only have {}.",
+"Imaš samo {1}."
+],
+[
+"Your bid must be higher than {}.",
+"Tvoja ponuda mora biti veća od {1}."
+],
+[
+"{} joined.",
+"{1} se pridružio/la."
+],
+[
+"{} left.",
+"{1} je otišao/la."
+],
+[
+"It's {}'s turn.",
+"Na potezu je {1}."
+],
+[
+"{} turned auctions on: streets nobody buys go up for auction.",
+"{1} je uključio aukcije: ulice koje niko ne kupi idu na aukciju."
+],
+[
+"{} turned auctions off: streets nobody buys stay with the bank.",
+"{1} je isključio aukcije: ulice koje niko ne kupi ostaju banci."
+],
+[
+"{} changed the match options.",
+"{1} je promenio podešavanja partije."
+],
+[
+"⏱ {} ran out of time.",
+"⏱ {1} je ostao bez vremena."
+],
+[
+"{} (host) restarted the game. Good luck!",
+"{1} (domaćin) je pokrenuo igru ispočetka. Srećno!"
+],
+[
+"{} (host) removed {} from the game.",
+"{1} (domaćin) je uklonio igrača {2} iz igre."
+],
+[
+"{} gets the doubles bonus: {}.",
+"{1} dobija bonus za duple: {2}."
+],
+[
+"{} rolled {}+{} — doubles! Out of jail.",
+"{1} je bacio {2}+{3} — duple! Izlazi iz zatvora."
+],
+[
+"{} rolled {}+{}. Last try failed — pays {} bail.",
+"{1} je bacio {2}+{3}. Poslednji pokušaj nije uspeo — plaća kauciju {4}."
+],
+[
+"{} rolled {}+{}. Still in jail (try {}/{}).",
+"{1} je bacio {2}+{3}. I dalje u zatvoru (pokušaj {4}/{5})."
+],
+[
+"{} rolled doubles three times in a row — straight to jail!",
+"{1} je bacio duple tri puta zaredom — pravo u zatvor!"
+],
+[
+"{} rolled {}+{} — doubles, roll again after this.",
+"{1} je bacio {2}+{3} — duple, baca ponovo posle ovoga."
+],
+[
+"{} rolled {}+{} — doubles.",
+"{1} je bacio {2}+{3} — duple."
+],
+[
+"{} rolled {}+{}.",
+"{1} je bacio {2}+{3}."
+],
+[
+"{} moves {} forward (one die).",
+"{1} ide {2} polja napred (jedna kocka)."
+],
+[
+"{} moves {} backwards (one die).",
+"{1} ide {2} polja nazad (jedna kocka)."
+],
+[
+"{} moves {} forward.",
+"{1} ide {2} polja napred."
+],
+[
+"{} moves {} backwards.",
+"{1} ide {2} polja nazad."
+],
+[
+"Short-move rent: {} still owes {} for {} to {}.",
+"Kirija za kratak potez: {1} duguje još {2} za {3} igraču {4}."
+],
+[
+"{} receives basic income: {}.",
+"{1} dobija osnovni prihod: {2}."
+],
+[
+"{} passed START and collected {}.",
+"{1} je prošao START i naplatio {2}."
+],
+[
+"{} pays the wealth tax: {} ({}% of their cash).",
+"{1} plaća porez na bogatstvo: {2} ({3}% gotovine)."
+],
+[
+"{} landed exactly on START: another {}!",
+"{1} je stao tačno na START: još {2}!"
+],
+[
+"Prisons are abolished — {} stays free!",
+"Zatvori su ukinuti — {1} ostaje slobodan!"
+],
+[
+"{} goes to jail.",
+"{1} ide u zatvor."
+],
+[
+"⚔️ Casus belli! {} takes {} from {}.",
+"⚔️ Casus belli! {1} uzima {2} od igrača {3}."
+],
+[
+"{} landed on {} (for sale, {}).",
+"{1} je stao na {2} (na prodaju, {3})."
+],
+[
+"{} landed on their own {}.",
+"{1} je stao na svoje imanje {2}."
+],
+[
+"{} landed on {} — it's mortgaged, no rent.",
+"{1} je stao na {2} — pod hipotekom je, nema kirije."
+],
+[
+"{} rolls {}+{} for the utility.",
+"{1} baca {2}+{3} za preduzeće."
+],
+[
+"{} is in jail and can't collect rent for {} — by law!",
+"{1} je u zatvoru i po zakonu ne može da naplati kiriju za {2}!"
+],
+[
+"{} pays {} rent to {} for {}.",
+"{1} plaća {2} kirije igraču {3} za {4}."
+],
+[
+"Robin Hood rent: {} of it goes to {}.",
+"Robin Hud kirija: {1} od toga ide igraču {2}."
+],
+[
+"{} lands on {}, but taxes have been abolished by law!",
+"{1} staje na {2}, ali porezi su ukinuti zakonom!"
+],
+[
+"{} gets the tourism grant: {}.",
+"{1} dobija turističku subvenciju: {2}."
+],
+[
+"🅿️ {} lands on Free Parking and wins the jackpot: {}!",
+"🅿️ {1} staje na besplatan parking i osvaja džekpot: {2}!"
+],
+[
+"{} pays the jail visiting fee: {}.",
+"{1} plaća taksu za posetu zatvoru: {2}."
+],
+[
+"{} is {} in debt!",
+"{1} je u dugu {2}!"
+],
+[
+"{} drew {}: “{}”",
+"{1} izvlači {2}: „{3}“"
+],
+[
+"Card money is at {}% by law: {}.",
+"Novac sa karata je {1}% po zakonu: {2}."
+],
+[
+"{} pays {} for {} house(s) and {} hotel(s).",
+"{1} plaća {2} za kuće ({3}) i hotele ({4})."
+],
+[
+"{} pays {}: {}.",
+"{1} plaća {2}: {3}."
+],
+[
+"{} bought {} for {}.",
+"{1} je kupio {2} za {3}."
+],
+[
+"{} passed on {}. It stays with the bank.",
+"{1} je preskočio {2}. Ostaje banci."
+],
+[
+"{} passed on {}. Auction! Anyone can bid.",
+"{1} je preskočio {2}. Aukcija! Svako može da licitira."
+],
+[
+"{} bids {}.",
+"{1} nudi {2}."
+],
+[
+"{} won {} at auction for {}.",
+"{1} je na aukciji osvojio {2} za {3}."
+],
+[
+"No bids — {} stays with the bank.",
+"Nema ponuda — {1} ostaje banci."
+],
+[
+"{} paid {} bail and is free.",
+"{1} je platio kauciju {2} i slobodan je."
+],
+[
+"{} used a “Get out of jail free” card.",
+"{1} je iskoristio kartu „Izlazak iz zatvora“."
+],
+[
+"{} built a hotel on {}.",
+"{1} je sagradio hotel na {2}."
+],
+[
+"{} built a house on {}.",
+"{1} je sagradio kuću na {2}."
+],
+[
+"{} sold a building on {} for {}.",
+"{1} je prodao zgradu na {2} za {3}."
+],
+[
+"{} mortgaged {} for {}.",
+"{1} je stavio {2} pod hipoteku za {3}."
+],
+[
+"{} paid off the mortgage on {} ({}).",
+"{1} je otplatio hipoteku na {2} ({3})."
+],
+[
+"{} offered a trade to {}.",
+"{1} je ponudio razmenu igraču {2}."
+],
+[
+"{} declined {}'s trade.",
+"{1} je odbio razmenu igrača {2}."
+],
+[
+"{} accepted the trade with {}.",
+"{1} je prihvatio razmenu sa igračem {2}."
+],
+[
+"{} withdrew their trade offer.",
+"{1} je povukao ponudu za razmenu."
+],
+[
+"{} is bankrupt! Everything they own goes to {}.",
+"{1} je bankrotirao! Sve što ima prelazi igraču {2}."
+],
+[
+"{} is bankrupt! Their properties go back to the bank.",
+"{1} je bankrotirao! Imanja se vraćaju banci."
+],
+[
+"The vote is cancelled: {} is out of the game.",
+"Glasanje je otkazano: {1} je ispao iz igre."
+],
+[
+"🏆 {} wins the game — the new GAZDA!",
+"🏆 {1} pobeđuje — novi GAZDA!"
+],
+[
+"Property tax: {} pays {} for {} property.",
+"Porez na imovinu: {1} plaća {2} za {3} imanje."
+],
+[
+"Property tax: {} pays {} for {} properties.",
+"Porez na imovinu: {1} plaća {2} za {3} imanja."
+],
+[
+"🪖 THE MILITARY rolls {} and moves to {}. {} pays {} rent to the Defense Budget.",
+"🪖 VOJSKA baca {1} i ide na {2}. {3} plaća {4} kirije budžetu za odbranu."
+],
+[
+"🪖 THE MILITARY rolls {} and moves to {}.",
+"🪖 VOJSKA baca {1} i ide na {2}."
+],
+[
+"💸 The Liquidity Act: every player receives {} from the bank.",
+"💸 Zakon o likvidnosti: svaki igrač dobija {1} od banke."
+],
+[
+"🕊️ Amnesty! {} walks free.",
+"🕊️ Amnestija! {1} izlazi na slobodu."
+],
+[
+"🕊️ Amnesty! {} walk free.",
+"🕊️ Amnestija! {1} izlaze na slobodu."
+],
+[
+"🧾 Debt relief: the bank pays off the debts of {}.",
+"🧾 Otpis dugova: banka plaća dugove igrača: {1}."
+],
+[
+"🏛️ Eminent domain: the bank takes back {}.",
+"🏛️ Eksproprijacija: banka uzima nazad {1}."
+],
+[
+"⚖️ {} proposes a new law — {}: {} → {}. Everyone votes!",
+"⚖️ {1} predlaže novi zakon — {2}: {3} → {4}. Svi glasaju!"
+],
+[
+"⚖️ {} proposes {}: {}. Everyone votes!",
+"⚖️ {1} predlaže {2}: {3}. Svi glasaju!"
+],
+[
+"✅ Law passed ({}–{}): {} is now {}.",
+"✅ Zakon usvojen ({1}–{2}): {3} je sada {4}."
+],
+[
+"✅ {} passed ({}–{})!",
+"✅ {1} usvojen ({2}–{3})!"
+],
+[
+"Sunlight Act: sponsor {} pays {} to the bank.",
+"Zakon o transparentnosti: sponzor {1} plaća {2} banci."
+],
+[
+"{} walks out of the abolished prison.",
+"{1} izlazi iz ukinutog zatvora."
+],
+[
+"The Free Parking pot ({}) goes back to the bank.",
+"Kasa besplatnog parkinga ({1}) vraća se banci."
+],
+[
+"{} receives the lawmaker bonus: {}.",
+"{1} dobija bonus zakonodavca: {2}."
+],
+[
+"❌ Proposal rejected ({}–{}, needed {}): {} stays {}.",
+"❌ Predlog odbijen ({1}–{2}, potrebno {3}): {4} ostaje {5}."
+],
+[
+"❌ {} rejected ({}–{}, needed {}).",
+"❌ {1} odbijen ({2}–{3}, potrebno {4})."
+],
+[
+"Free Parking → {}",
+"Besplatan parking → {1}"
+],
+[
+"{} is bankrupt",
+"{1} je bankrot"
+],
+[
+"{} · passed {}–{}",
+"{1} · usvojen {2}–{3}"
+],
+[
+"{} stays {} · {}–{}",
+"{1} ostaje {2} · {3}–{4}"
+],
+[
+"{} · {}–{}",
+"{1} · {2}–{3}"
+]
+];

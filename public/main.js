@@ -3,6 +3,7 @@ import { BoardScene, tokenPreview } from './scene.js';
 import { DiceOverlay } from './dice.js';
 import { initFriends } from './friends.js';
 import { mountBackdrop } from './backdrop.js';
+import { startPageTranslation, setLang, getLang, LANGS, isSerbian } from './i18n.js';
 import { setSfxVolume, sfx } from './sfx.js';
 import { MusicPlayer, TRACKS } from './music.js';
 import { LAWS, LAW_GROUPS, LAW_BY_KEY, lawText, startingLaws } from '/shared/laws.js';
@@ -111,6 +112,28 @@ $('code').value = (params.get('room') || '').toUpperCase();
 $('name').value = local.get('gazda.name') || '';
 
 mountBackdrop($('lobby-bg'));
+
+// ---------- language ----------
+startPageTranslation();
+const langButtons = () => LANGS.map((l) => `<button data-lang="${l.id}" class="${getLang() === l.id ? 'on' : ''}" title="${l.label}">${l.label}</button>`).join('');
+function renderLangPickers() {
+  document.querySelectorAll('.lang-pick').forEach((el) => { el.innerHTML = langButtons(); });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-lang]');
+  if (b) setLang(b.dataset.lang);
+});
+window.addEventListener('langchange', () => {
+  renderLangPickers();
+  scene?.redrawBoard(); // street names in Cyrillic or Latin
+  if (!state) return;
+  if (state.status === 'lobby') renderLobby();
+  else { renderPlayers(); renderSide(); renderActions(); renderVote(); renderAuction(); }
+  // reopen an open settings / help window in the new language
+  if (!$('modal').hidden && $('modal-body').querySelector('#set-done')) openSettings();
+  else if (!$('modal').hidden && $('modal-body').querySelector('#help-done')) openHelp();
+});
+renderLangPickers();
 
 function getName(required = true) {
   const n = $('name').value.trim();
@@ -360,7 +383,7 @@ $('invite').addEventListener('click', (e) => {
 // ---------- chat (lobby and in-game) ----------
 let chatSeen = 0;
 function chatHtml() {
-  return (state.chat || []).map((c) => `<p><b style="color:${ink(c.color)}">${esc(c.name)}</b> ${esc(c.text)}</p>`).join('') || '<p class="hint">No messages yet. Say hello!</p>';
+  return (state.chat || []).map((c) => `<p translate="no"><b style="color:${ink(c.color)}">${esc(c.name)}</b> ${esc(c.text)}</p>`).join('') || '<p class="hint">No messages yet. Say hello!</p>';
 }
 function renderChat() {
   for (const id of ['chat-log', 'chat-log-2']) {
@@ -824,7 +847,7 @@ function openLaws() {
   const t = state.turn;
   const why = !can && state.settings?.nomic ? (state.vote ? 'A vote is under way.' : t?.playerId !== me ? 'You can propose a law on your own turn.' : t?.proposed ? 'You already proposed a law this turn.' : state.auction ? 'Wait for the auction to finish.' : 'Get out of debt first.') : '';
   openModal(`<div class="laws"><h2>⚖️ The laws of GAZDA</h2>
-    <p class="hint" style="text-align:left">Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with ${esc(lawText('votesNeeded', law('votesNeeded')).toLowerCase())} saying yes${law('lawBonus') ? `, and the proposer earns ${din(law('lawBonus'))}` : ''}. ${can ? '<b>Pick a new value below to propose it.</b>' : esc(why)}</p>
+    <p class="hint" style="text-align:left"><span>Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with ${esc(lawText('votesNeeded', law('votesNeeded')).toLowerCase())} saying yes${law('lawBonus') ? `, and the proposer earns ${din(law('lawBonus'))}` : ''}.</span> ${can ? '<b>Pick a new value below to propose it.</b>' : `<span>${esc(why)}</span>`}</p>
     <div class="settings">${LAWS.map((l, k) => {
       const cur = l.act ? undefined : law(l.key), changed = !l.act && cur !== start[l.key];
       const head = k === 0 || LAWS[k - 1].group !== l.group ? `<h3 class="law-group">${esc(l.group)}</h3>` : '';
@@ -1088,6 +1111,10 @@ function matchRulesHtml() {
 function openSettings() {
   openModal(`<h2>Settings</h2>
     <div class="settings">
+      <div class="set-row"><div><div class="set-label">Language</div><div class="hint" style="text-align:left">English · Srpski · Српски</div></div>
+        <div class="seg lang-pick" translate="no">${langButtons()}</div></div>
+      ${fsSupported() ? `<div class="set-row"><div><div class="set-label">Full screen</div><div class="hint" style="text-align:left">Hide the browser bars. Shortcut: F</div></div>
+        <div class="seg"><button data-fs="on" class="${fsActive() ? 'on' : ''}">On</button><button data-fs="off" class="${fsActive() ? '' : 'on'}">Off</button></div></div>` : ''}
       <div class="set-row"><div><div class="set-label">Sound effects volume</div><div class="hint" style="text-align:left">Dice, money, stamps, sirens…</div></div>
         <label class="vol">🔈 <input type="range" id="set-sfx" min="0" max="1" step="0.01" value="${settings.sfxVolume}" aria-label="Sound effects volume"> 🔊</label></div>
       <div class="set-row"><div><div class="set-label">Music volume</div><div class="hint" style="text-align:left">Also in the 🎵 music player</div></div>
@@ -1106,6 +1133,9 @@ function openSettings() {
       if (!res?.error && !$('modal').hidden) openSettings();
     };
   });
+  $('modal-body').querySelectorAll('[data-fs]').forEach((b) => {
+    b.onclick = () => { if ((b.dataset.fs === 'on') !== fsActive()) toggleFullscreen(); };
+  });
   $('modal-body').querySelectorAll('.seg button[data-key]').forEach((b) => {
     b.onclick = () => { settings[b.dataset.key] = JSON.parse(b.dataset.val); saveSettings(); openSettings(); };
   });
@@ -1117,6 +1147,7 @@ function openSettings() {
 }
 
 function openHelp() {
+  if (isSerbian()) return openHelpSr();
   const nomic = !!state?.settings?.nomic;
   const on = (k) => law(k);
   const sec = (title, body, open = false) => `<details class="help-sec" ${open ? 'open' : ''}><summary>${title}</summary><div>${body}</div></details>`;
@@ -1172,6 +1203,68 @@ function openHelp() {
       <li><b>Tap any space</b> to see its title deed. <b>Esc</b> opens the menu.</li>
       <li>🔊 sound effects, 🎵 music, and everything else in <b>☰ Menu → Settings</b>.</li></ul>`)}
     <div class="modal-actions"><button id="help-back">← Back</button><button class="primary" id="help-done">Got it</button></div></div>`);
+  $('help-back').onclick = openMenu;
+  $('help-done').onclick = closeModal;
+}
+
+// How to play, written in Serbian (Latin). The page translation only turns it into Cyrillic when needed.
+function openHelpSr() {
+  const nomic = !!state?.settings?.nomic;
+  const on = (k) => law(k);
+  const votes = { majority: 'više od polovine igrača', twothirds: 'dve trećine igrača', unanimous: 'svi igrači' }[on('votesNeeded')] || 'većina';
+  const sec = (title, body, open = false) => `<details class="help-sec" ${open ? 'open' : ''}><summary>${title}</summary><div>${body}</div></details>`;
+  openModal(`<div class="help-wrap" data-sr><h2>Kako se igra</h2>
+    <p class="hint" style="text-align:left">Postani <b>GAZDA</b> — poslednji igrač koji nije bankrotirao. Dodirni deo da ga otvoriš.${nomic ? ' Brojevi ispod prate trenutne zakone ove igre.' : ''}</p>
+    ${sec('🎯 Cilj i potez', `<ol>
+      <li>Svi počinju sa <b>${din(state?.settings?.startMoney ?? 1500)}</b>. Igrači igraju redom kojim su prikazani gore levo.</li>
+      <li>Na svom potezu pritisni <b>🎲 Baci kocke</b>. Tvoja figura ide u smeru kazaljke na satu od STARTA za zbir obe kocke${on('moveBackward') || on('singleDie') ? ' — ili, po trenutnim zakonima, sam biraš kako se krećeš (vidi Nomicopoly)' : ''}.</li>
+      <li>Polje na koje staneš deluje odmah: kupi ga, plati kiriju, izvuci kartu, plati porez…</li>
+      <li>Kad je sve rešeno, pritisni <b>Završi potez ➜</b>. Pre toga možeš da gradiš, staviš imanje pod hipoteku ili trguješ.</li>
+      <li><b>Duple</b> (iste obe kocke)${on('doublesAgain') ? ' ti daju još jedno bacanje posle poteza' : ' po trenutnom zakonu ne daju dodatno bacanje'}${on('tripleJail') ? '. Tri duple zaredom te šalju pravo u zatvor' : ''}.</li>
+      <li>Svaki put kad prođeš START dobijaš <b>${din(on('goSalary'))}</b>${on('doubleGo') ? ', a kad staneš tačno na START, dobijaš duplo' : ''}.</li></ol>`, true)}
+    ${sec('🏠 Kupovina imanja', `<ul>
+      <li>Kad staneš na ulicu, stanicu ili preduzeće bez vlasnika, možeš da ga <b>kupiš</b> po ceni sa table${on('propertyPct') !== 100 ? ` (cene su na ${on('propertyPct')}% po zakonu)` : ''}.</li>
+      <li>${on('auctions') ? 'Ako ga ne kupiš, ide na <b>aukciju</b>: svi (i ti) mogu da licitiraju, a aukcija se završava nekoliko sekundi posle poslednje ponude. Ko ponudi najviše, plaća i dobija imanje.' : 'Ako ga ne kupiš, pritisni <b>Preskoči</b> i ono ostaje banci (aukcije su isključene).'}</li>
+      <li>Kad imaš sve ulice jedne boje, imaš <b>ceo komplet</b>: kirija na tim ulicama je duplo veća i možeš da gradiš.</li></ul>`)}
+    ${sec('💰 Kirija', `<ul>
+      <li>Kad staneš na tuđe imanje, plaćaš vlasniku kiriju. Imanje pod hipotekom ne naplaćuje kiriju.</li>
+      <li><b>Ulice:</b> osnovna kirija, duplo sa celim kompletom i mnogo više sa kućama ili hotelom. Dodirni bilo koje polje na tabli da vidiš vlasnički list sa svim kirijama.</li>
+      <li><b>Stanice:</b> ${on('stationFlat') ? 'fiksnih 25 din (Zakon o pristupačnom prevozu)' : '25, 50, 100 ili 200 din, zavisno od toga koliko stanica vlasnik ima'}.</li>
+      <li><b>Preduzeća:</b> 4 × zbir kocki, ili 10 × ako vlasnik ima oba.</li>
+      ${on('rentPct') !== 100 ? `<li>⚖️ Sve kirije su na <b>${on('rentPct')}%</b> po zakonu.</li>` : ''}${on('rentCap') ? `<li>⚖️ Kontrola kirija: nijedna kirija nije veća od <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>⚖️ Robin Hud kirija: ${on('robinHood')}% svake kirije ide najsiromašnijem drugom igraču.</li>` : ''}</ul>`)}
+    ${sec('🏗️ Kuće, hoteli i hipoteke', `<ul>
+      <li>Otvori <b>📋 → Moja imanja</b> da gradiš. ${on('buildWithoutSet') ? 'Po Zakonu o podsticaju malog biznisa možeš da gradiš i bez celog kompleta.' : 'Potreban ti je ceo komplet boje.'}</li>
+      <li>Gradi <b>ravnomerno</b>: ulica ne može da dobije drugu kuću pre nego što je ostale u kompletu imaju. Posle 4 kuće, peta zgrada je <b>hotel</b>.</li>
+      <li>Banka ima samo 32 kuće i 12 hotela — kad ih nestane, niko ne može da gradi.</li>
+      <li>Prodaja zgrade vraća pola njene cene.</li>
+      <li>Stavi imanje (bez zgrada u kompletu) <b>pod hipoteku</b> da od banke pozajmiš pola njegove cene. Ne naplaćuje kiriju dok ne otplatiš hipoteku, uz 10% kamate.</li></ul>`)}
+    ${sec('🃏 Karte, porezi i ugaona polja', `<ul>
+      <li><b>Šansa</b> i <b>Opštinska kasa</b>: izvuci kartu — novac, pomeranje, popravke ili kartu „Izlazak iz zatvora“ koju možeš da čuvaš.${on('cardPct') !== 100 ? ` Novac sa karata je ${on('cardPct')}% po zakonu.` : ''}</li>
+      <li><b>Porezi</b>: plati iznos sa polja${on('taxPct') !== 100 ? ` (porezi su ${on('taxPct')}% po zakonu)` : ''}.</li>
+      <li><b>Parking</b>: ${on('freeParking') ? 'džekpot besplatnog parkinga je uključen — porezi, kazne i kaucije se skupljaju u kasu, a ko stane ovde, osvaja je' : 'ništa se ne dešava — samo se opusti'}${on('tourism') ? `, uz turističku subvenciju od ${din(on('tourism'))}` : ''}.</li>
+      <li><b>Idi u zatvor</b> te šalje pravo u zatvor, bez prolaska kroz START.</li></ul>`)}
+    ${sec('🔒 Zatvor', on('jailOpen') ? `<ul>
+      <li>U zatvoru i dalje možeš da naplaćuješ kiriju${on('landlordJail') ? '' : ' — osim što po trenutnom zakonu vlasnici u zatvoru ne naplaćuju ništa'}, da gradiš i trguješ.</li>
+      <li>Da izađeš: baci duple, plati kauciju od <b>${din(on('bail'))}</b> pre bacanja ili iskoristi kartu „Izlazak iz zatvora“.</li>
+      <li>Posle <b>${on('jailTurns')}</b> ${on('jailTurns') === 1 ? 'neuspešnog pokušaja' : 'neuspešna pokušaja'} plaćaš kauciju i ideš dalje.</li>
+      <li>Polje „Samo u poseti“ je bezopasno${on('visitFee') ? ` — osim takse za posetu od ${din(on('visitFee'))} po zakonu` : ''}.</li></ul>` : '<p>⚖️ Zatvori su ukinuti zakonom: niko ne može da bude poslat u zatvor.</p>')}
+    ${sec('🤝 Trgovina', `<ul>
+      <li>Pritisni <b>🤝 Razmena</b>, izaberi igrača i odaberi imanja i novac sa obe strane. Igrač može da prihvati ili odbije.</li>
+      <li>Imanja sa zgradama u kompletu ne mogu se menjati dok se zgrade ne prodaju.</li></ul>`)}
+    ${sec('💸 Dug i bankrot', `<ul>
+      <li>Plaćanja uvek prolaze, pa novac može da ode ispod nule. Dok si u dugu, ne možeš da bacaš: prodaj zgrade ili stavi imanje pod hipoteku da se vratiš iznad nule.</li>
+      <li>Ako ne možeš, <b>proglasi bankrot</b>. Ako si dugovao igraču, on dobija sve što imaš; ako si dugovao banci, imanja se vraćaju banci.</li>
+      <li>Poslednji preostali igrač je <b>GAZDA</b>.</li></ul>`)}
+    ${sec('⚖️ Nomicopoly', `<ul>
+      <li>${nomic ? 'Ova igra je u režimu <b>Nomicopoly</b>.' : 'Uključi <b>Nomicopoly</b> u podešavanjima partije pre početka igre.'} Na svom potezu možeš predložiti jednu promenu zakona (<b>⚖️ Predloži zakon</b>) ili jednokratni akt, kao što je Zakon o likvidnosti.</li>
+      <li>Svi glasaju Za ili Protiv u roku od 30 sekundi; ko ne glasa, glasao je protiv. Predlog prolazi kad za glasa ${votes}, a predlagač dobija ${din(on('lawBonus'))}.</li>
+      <li>Zakoni pokrivaju novac (plata na STARTU, osnovni prihod, porez na bogatstvo…), imanja (cene, kirije, Robin Hud kirija, kontrola kirija…), kretanje (unazad, jednom kockom, casus belli, VOJSKA…), zatvor i kocke, pa čak i koliko glasova zakon treba.</li>
+      <li>Sve zakone, njihove trenutne vrednosti i knjigu zakona vidiš u <b>⚖️ Zakoni</b>.</li></ul>`)}
+    ${sec('🎥 Kontrole', `<ul>
+      <li><b>Prevuci</b> da okreneš tablu, <b>skroluj ili raširi prste</b> da zumiraš, desnim klikom prevuci da pomeriš pogled. ${settings.autoCam ? 'Posle 5 sekundi kamera se sama vrati na pogled na tablu.' : ''} <b>🎥 Pogled</b> je odmah vraća.</li>
+      <li><b>Dodirni bilo koje polje</b> da vidiš njegov vlasnički list. <b>Esc</b> otvara meni.</li>
+      <li>🔊 zvučni efekti, 🎵 muzika, jezik i sve ostalo su u <b>☰ Meni → Podešavanja</b>.</li></ul>`)}
+    <div class="modal-actions"><button id="help-back">← Nazad</button><button class="primary" id="help-done">Razumem</button></div></div>`);
   $('help-back').onclick = openMenu;
   $('help-done').onclick = closeModal;
 }
@@ -1240,6 +1333,41 @@ function renderMusic() {
   if ($('mu-back')) $('mu-back').onclick = openMenu;
 }
 $('btn-music').onclick = () => openMusic();
+
+// ---------- full screen ----------
+const FS_ENTER = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FS_EXIT = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const fsSupported = () => !!(document.fullscreenEnabled || document.webkitFullscreenEnabled);
+const fsActive = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+async function toggleFullscreen() {
+  const root = document.documentElement;
+  try {
+    if (fsActive()) await (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else await (root.requestFullscreen || root.webkitRequestFullscreen).call(root, { navigationUI: 'hide' });
+  } catch { toast('Full screen is not available here.', 'error'); }
+}
+function fsButtons() {
+  const on = fsActive();
+  for (const id of ['btn-fs', 'btn-fs-lobby']) {
+    const b = $(id); if (!b) continue;
+    b.hidden = !fsSupported();
+    b.innerHTML = on ? FS_EXIT : FS_ENTER;
+    b.title = on ? 'Exit full screen' : 'Full screen';
+    b.setAttribute('aria-label', b.title);
+    b.classList.toggle('on', on);
+  }
+  const row = $('modal-body')?.querySelector('[data-fs]')?.parentElement;
+  if (row) row.querySelectorAll('[data-fs]').forEach((x) => x.classList.toggle('on', (x.dataset.fs === 'on') === on));
+}
+$('btn-fs').onclick = toggleFullscreen;
+$('btn-fs-lobby').onclick = toggleFullscreen;
+document.addEventListener('fullscreenchange', fsButtons);
+document.addEventListener('webkitfullscreenchange', fsButtons);
+// F toggles full screen (not while typing)
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'f' || e.key === 'F') && !e.ctrlKey && !e.metaKey && !e.altKey && !e.target.closest('input, textarea, select, [contenteditable]')) toggleFullscreen();
+});
+fsButtons();
 $('btn-music-lobby').onclick = () => openMusic();
 musicButtons();
 document.addEventListener('keydown', (e) => {

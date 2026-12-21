@@ -16,7 +16,7 @@ const copy = (from, to = from) => {
   fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
   fs.copyFileSync(path.join(root, from), path.join(out, to));
 };
-for (const f of ['main.js', 'scene.js', 'world.js', 'dice.js', 'icons.js', 'friends.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'style.css']) copy(`public/${f}`, f);
+for (const f of ['main.js', 'scene.js', 'world.js', 'dice.js', 'icons.js', 'friends.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
 copy('shared/board.js');
 copy('shared/laws.js');
 copy('game/engine.js');
@@ -27,6 +27,8 @@ copy('game/bots.js');
 let html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 html = html.replace(/href="\/vendor\/fonts\/(\w+)\/(\d+)\.css"/g, (_, fam, w) => `href="${cdn}/@fontsource/${fam}@5/${w}.css"`);
 html = html.replace('href="/style.css"', 'href="./style.css"');
+// the demo runs embedded on another site: no home-screen app manifest there
+html = html.replace(/\s*<!-- "Add to Home Screen"[\s\S]*?<meta name="theme-color" content="#3a2c52" \/>/, '');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">
     {
       "imports": {
