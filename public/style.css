@@ -660,3 +660,64 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
 .tiles.scenes { grid-template-columns: repeat(4, 1fr); }
 /* eight scenes: two rows of four */
 .tiles.scenes { grid-template-columns: repeat(4, 1fr); }
+
+/* auction: "going once / twice / last call" */
+.auction-call { min-height: 1.4em; font-family: var(--title); font-weight: 700; font-size: 1.15rem; color: #b3261e; letter-spacing: .04em; text-align: center; }
+.auction-call.pulse { animation: callPulse .5s ease-out; }
+@keyframes callPulse { 0% { transform: scale(1.35); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+
+/* auction: "going once / twice / last call" */
+.auction-call { min-height: 1.4em; font-family: var(--title); font-weight: 700; font-size: 1.15rem; color: #b3261e; letter-spacing: .04em; text-align: center; }
+.auction-call.pulse { animation: callPulse .5s ease-out; }
+@keyframes callPulse { 0% { transform: scale(1.35); opacity: .3; } 100% { transform: scale(1); opacity: 1; } }
+
+/* ===== close-up of a space: under the money panel, never catches taps ===== */
+#closeup { position: absolute; z-index: 3; width: 214px; padding: 0; overflow: hidden; pointer-events: none; opacity: 0; transform: translateY(-6px); transition: opacity .18s, transform .18s; }
+#closeup.show { opacity: 1; transform: none; }
+.cu-band { height: 14px; }
+.cu-body { padding: 8px 12px 10px; font-size: .9rem; line-height: 1.35; }
+.cu-body strong { display: block; font-family: var(--title); font-size: 1.25rem; line-height: 1.15; margin-bottom: 3px; }
+.cu-body div { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cu-body div b { font-family: var(--title); font-size: 1.1rem; }
+.cu-body .cu-owner { justify-content: flex-start; }
+.cu-owner i { width: 11px; height: 11px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(0,0,0,.25); flex: none; }
+.cu-owner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cu-body .cu-sale { color: #2e7d32; font-weight: 600; }
+.cu-body .cu-mort { color: var(--red); font-weight: 600; }
+@media (max-width: 860px), (max-height: 520px) {
+  #closeup { width: 150px; }
+  .cu-band { height: 8px; }
+  .cu-body { padding: 5px 9px 7px; font-size: .78rem; }
+  .cu-body strong { font-size: 1rem; }
+  .cu-body div b { font-size: .95rem; }
+}
+/* ===== interface icons (ui-icons.js) ===== */
+.ic { display: inline-block; width: 1.3em; height: 1.3em; vertical-align: -.3em; flex: none; font-style: normal; }
+.ic svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.ic .f { fill: var(--ic-fill, #f3c65a); }
+.ic .d { fill: currentColor; stroke: none; }
+button.primary { --ic-fill: #fff3cf; }              /* gold on gold would vanish */
+.mtile.danger { --ic-fill: #f6b8b2; }
+.mtile.danger .mi { color: #a52a22; }
+.opt-title .ic, .mtile .ic { color: #4a3416; }
+.mtile.danger .ic { color: inherit; }
+.opt-title .ic { width: 20px; height: 20px; }
+.mtile .mi .ic { width: 26px; height: 26px; }
+#topbar .ic, .music-fab .ic { width: 20px; height: 20px; vertical-align: -5px; }
+h2 .ic { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .1em; }
+.features .ic { width: 16px; height: 16px; vertical-align: -4px; }
+.vol .ic, .mu-volume .ic { width: 20px; height: 20px; }
+#topbar .req-badge { flex: none; }
+@media (max-height: 520px) and (orientation: landscape) {
+  #topbar button { display: flex; align-items: center; justify-content: center; }
+  #topbar .eq { margin-left: 2px; }
+}
+/* phone portrait: one compact row; the music bars sit in the button's corner instead of under the note */
+@media (max-width: 860px) and (orientation: portrait) {
+  #topbar { gap: 4px; }
+  #topbar button { display: flex; align-items: center; justify-content: center; padding: 9px 8px; min-width: 38px; position: relative; }
+  #topbar .fs-btn { min-width: 38px; }
+  #topbar .eq { position: absolute; right: 4px; bottom: 4px; height: 8px; gap: 1px; margin: 0; }
+  #topbar .eq i { width: 2px; }
+}
+.mu-controls #mu-shuffle { flex: 1 0 auto; white-space: nowrap; padding-left: 8px; padding-right: 8px; }

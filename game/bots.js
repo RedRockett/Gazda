@@ -1,4 +1,5 @@
 // Computer players. botStep() makes at most one move for one bot and returns true if it did something.
+// It also plays, cautiously, for people who have been offline for a while (game.isAway).
 // Used by the server (online rooms with bots) and by the in-browser demo.
 import { TILES, GROUPS, GROUP_TILES } from '../shared/board.js';
 import { LAWS } from '../shared/laws.js';
@@ -8,8 +9,11 @@ const LEVELS = {
   easy: { buy: 0.55, keep: 250, bid: [0.3, 0.7], setBid: 1.0, blockBid: 0, skipBid: 0.7, reserve: 600, build: 0.3, trade: 0.8, smartMove: false, voteNoise: 0.4, propose: 0.06, bail: 700 },
   normal: { buy: 1, keep: 120, bid: [0.6, 1.1], setBid: 1.6, blockBid: 0, skipBid: 0.4, reserve: 300, build: 1, trade: 1.15, smartMove: true, voteNoise: 0.15, propose: 0.18, bail: 350 },
   hard: { buy: 1, keep: 30, bid: [0.95, 1.4], setBid: 2.5, blockBid: 1.7, skipBid: 0.1, reserve: 90, build: 1, trade: 1.35, smartMove: true, voteNoise: 0.05, propose: 0.3, bail: 200 },
+  // standing in for a person who is offline: keep their game safe, make no big decisions for them
+  away: { buy: 1, keep: 300, bid: [0, 0], setBid: 0, blockBid: 0, skipBid: 1, reserve: 500, build: 0, trade: 1, smartMove: true, voteNoise: 0, propose: 0, bail: 350 },
 };
-const lvl = (game, p = game.current()) => LEVELS[p?.botLevel || game.settings?.botLevel] || LEVELS.normal;
+const played = (game, p) => !!p && (!!p.bot || game.isAway(p)); // moved by the computer right now
+const lvl = (game, p = game.current()) => (p && game.isAway(p) ? LEVELS.away : null) || LEVELS[p?.botLevel || game.settings?.botLevel] || LEVELS.normal;
 // would this street complete a colour set for some other player?
 const completesForOther = (game, me, i) => TILES[i].type === 'property' &&
   game.active().some((q) => q.id !== me && GROUP_TILES[TILES[i].group].every((x) => x === i || game.owners[x] === q.id));
@@ -22,7 +26,7 @@ const tradeValue = (game, side, receiver) =>
 
 function raiseMoney(game, p) {
   const mine = owned(game, p.id);
-  if (lvl(game, p) === LEVELS.hard) {
+  if ([LEVELS.hard, LEVELS.away].includes(lvl(game, p))) {
     // keep the buildings (they earn rent): mortgage empty property first, cheapest first
     const empty = mine.filter((i) => !game.mortgaged[i] && !game.tileHasBuildingsInGroup(i)).sort((a, b2) => TILES[a].price - TILES[b2].price);
     for (const i of empty) if (game.handle(p.id, { type: 'mortgage', tile: i }) === null) return;
@@ -86,7 +90,7 @@ function likes(game, p, key, from, to) {
 
 export function botStep(game) {
   if (game.status !== 'playing') return false;
-  const bots = game.players.filter((p) => p.bot && !p.bankrupt);
+  const bots = game.players.filter((p) => played(game, p) && !p.bankrupt);
   if (!bots.length) return false;
   const act = (id, a) => game.handle(id, a);
 
@@ -122,15 +126,16 @@ export function botStep(game) {
   }
 
   // a trade offer sent to a bot: accept only if it's a good deal for the bot
-  if (game.trade && game.player(game.trade.to)?.bot) {
+  if (game.trade && played(game, game.player(game.trade.to))) {
     const tr = game.trade;
+    if (game.isAway(game.player(tr.to))) { act(tr.to, { type: 'respondTrade', accept: false }); return true; }
     const gets = tradeValue(game, tr.give, tr.to), gives = tradeValue(game, tr.get, tr.from) * lvl(game, game.player(tr.to)).trade;
     act(tr.to, { type: 'respondTrade', accept: gets >= gives });
     return true;
   }
 
   const p = game.current();
-  if (!p?.bot) return false;
+  if (!played(game, p)) return false;
   if (p.money < 0) { raiseMoney(game, p); return true; }
   const t = game.turn;
   // Nomicopoly: now and then a bot proposes a law that would help it
@@ -208,7 +213,7 @@ export function botStep(game) {
       if (!(t.buildOk ??= Math.random() < L.build)) break; // decided once per turn
       if (p.money > game.houseCost(tile.group) + L.reserve && act(p.id, { type: 'build', tile: i }) === null) return true;
     }
-    for (const i of owned(game, p.id)) {
+    if (!game.isAway(p)) for (const i of owned(game, p.id)) {
       if (game.mortgaged[i] && p.money > TILES[i].price + 400 && act(p.id, { type: 'unmortgage', tile: i }) === null) return true;
     }
     act(p.id, { type: 'endTurn' });

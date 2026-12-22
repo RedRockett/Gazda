@@ -24,12 +24,35 @@
   <script type="importmap">
     {
       "imports": {
-        "three": "/vendor/three/build/three.module.js",
+        "three": "/vendor/three/build/three.module.min.js",
         "three/addons/": "/vendor/three/examples/jsm/",
         "qrcode": "/vendor/qrcode/qrcode.mjs"
       }
     }
   </script>
+  <!-- fetch all the game's modules at once instead of one after another -->
+  <link rel="modulepreload" href="/vendor/three/build/three.module.min.js" />
+  <link rel="modulepreload" href="/vendor/three/examples/jsm/controls/OrbitControls.js" />
+  <link rel="modulepreload" href="/vendor/three/examples/jsm/environments/RoomEnvironment.js" />
+  <link rel="modulepreload" href="/vendor/three/examples/jsm/geometries/RoundedBoxGeometry.js" />
+  <link rel="modulepreload" href="/vendor/three/examples/jsm/utils/BufferGeometryUtils.js" />
+  <link rel="modulepreload" href="/main.js" />
+  <link rel="modulepreload" href="/scene.js" />
+  <link rel="modulepreload" href="/world.js" />
+  <link rel="modulepreload" href="/scenery.js" />
+  <link rel="modulepreload" href="/fx.js" />
+  <link rel="modulepreload" href="/dice.js" />
+  <link rel="modulepreload" href="/icons.js" />
+  <link rel="modulepreload" href="/friends.js" />
+  <link rel="modulepreload" href="/music.js" />
+  <link rel="modulepreload" href="/sfx.js" />
+  <link rel="modulepreload" href="/backdrop.js" />
+  <link rel="modulepreload" href="/closeup.js" />
+  <link rel="modulepreload" href="/ui-icons.js" />
+  <link rel="modulepreload" href="/i18n.js" />
+  <link rel="modulepreload" href="/i18n-sr.js" />
+  <link rel="modulepreload" href="/shared/board.js" />
+  <link rel="modulepreload" href="/shared/laws.js" />
 </head>
 <body>
   <!-- ===== Lobby ===== -->
@@ -51,16 +74,16 @@
         <button id="btn-join">Join</button>
       </div>
       <div class="features" aria-label="Features">
-        <span>🏙️ 3D Belgrade</span><span>⚖️ Nomicopoly</span><span>👥 Online rooms</span><span>🤖 Easy–Hard bots</span>
+        <span><i class="ic" data-ic="city" aria-hidden="true"></i> 3D Belgrade</span><span><i class="ic" data-ic="scales" aria-hidden="true"></i> Nomicopoly</span><span><i class="ic" data-ic="people" aria-hidden="true"></i> Online rooms</span><span><i class="ic" data-ic="bot" aria-hidden="true"></i> Easy–Hard bots</span>
       </div>
       <div class="home-friends">
         <span>Your friend code <strong id="my-code">······</strong></span>
-        <button id="btn-friends">👥 Friends <span class="req-badge" hidden></span></button>
+        <button id="btn-friends"><i class="ic" data-ic="people" aria-hidden="true"></i> Friends <span class="req-badge" hidden></span></button>
       </div>
     </div>
 
     <button id="btn-fs-lobby" class="music-fab fs-btn fs-fab" title="Full screen" hidden></button>
-    <button id="btn-music-lobby" class="music-fab" title="Music">🎵<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+    <button id="btn-music-lobby" class="music-fab" title="Music"><i class="ic" data-ic="music" aria-hidden="true"></i><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
 
     <!-- Pre-match room -->
     <div id="lobby-room" class="room" hidden>
@@ -69,7 +92,7 @@
         <div class="room-code">Room <strong id="room-code"></strong></div>
         <div class="room-head-actions">
           <div class="seg lang-pick" translate="no"></div>
-          <button id="btn-friends-2" class="friends-btn">👥 Friends <span class="req-badge" hidden></span></button>
+          <button id="btn-friends-2" class="friends-btn"><i class="ic" data-ic="people" aria-hidden="true"></i> Friends <span class="req-badge" hidden></span></button>
           <button id="btn-leave" class="ghost">Leave room</button>
         </div>
       </header>
@@ -77,7 +100,7 @@
         <section class="card room-col">
           <h3>Players <small id="seat-count"></small></h3>
           <ul id="lobby-players" class="plist"></ul>
-          <button id="btn-add-bot" class="add-bot">🤖 Add computer player</button>
+          <button id="btn-add-bot" class="add-bot"><i class="ic" data-ic="bot" aria-hidden="true"></i> Add computer player</button>
           <div id="picker"></div>
           <div class="ready-row">
             <button id="btn-ready" class="big">I'm ready</button>
@@ -107,14 +130,14 @@
     <div id="players" class="panel"></div>
 
     <div id="topbar">
-      <button id="btn-menu" title="Menu (Esc)">☰<span class="lbl"> Menu</span></button>
-      <button id="btn-trade" title="Propose a trade">🤝<span class="lbl"> Trade</span></button>
-      <button id="btn-laws" title="Laws (Nomicopoly)" hidden>⚖️<span class="lbl"> Laws</span><span class="req-badge" hidden>!</span></button>
-      <button id="btn-sound" title="Sound on/off">🔊</button>
-      <button id="btn-music" title="Music">🎵<span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
-      <button id="btn-view" title="Reset camera">🎥<span class="lbl"> View</span></button>
+      <button id="btn-menu" title="Menu (Esc)"><i class="ic" data-ic="menu" aria-hidden="true"></i><span class="lbl"> Menu</span></button>
+      <button id="btn-trade" title="Propose a trade"><i class="ic" data-ic="trade" aria-hidden="true"></i><span class="lbl"> Trade</span></button>
+      <button id="btn-laws" title="Laws (Nomicopoly)" hidden><i class="ic" data-ic="scales" aria-hidden="true"></i><span class="lbl"> Laws</span><span class="req-badge" hidden>!</span></button>
+      <button id="btn-sound" title="Sound on/off"><i class="ic" data-ic="sound" aria-hidden="true"></i></button>
+      <button id="btn-music" title="Music"><i class="ic" data-ic="music" aria-hidden="true"></i><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
+      <button id="btn-view" title="Reset camera"><i class="ic" data-ic="camera" aria-hidden="true"></i><span class="lbl"> View</span></button>
       <button id="btn-fs" class="fs-btn" title="Full screen" hidden></button>
-      <button id="btn-side" title="Log and properties">📋</button>
+      <button id="btn-side" title="Log and properties"><i class="ic" data-ic="deed" aria-hidden="true"></i></button>
     </div>
 
     <aside id="side" class="panel">
@@ -141,7 +164,7 @@
   <div id="cardpop" hidden></div>
   <div id="toasts"></div>
 
-  <script src="/socket.io/socket.io.js"></script>
+  <script src="/socket.io/socket.io.min.js"></script>
   <script type="module" src="/main.js"></script>
 </body>
 </html>

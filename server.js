@@ -8,16 +8,13 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { Game } from './game/engine.js';
 import { botStep } from './game/bots.js';
+import { serveGameFiles } from './server-static.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PORT = process.env.PORT || 3000;
 
 const app = express();
-app.use(express.static(path.join(__dirname, 'public')));
-app.use('/shared', express.static(path.join(__dirname, 'shared')));
-app.use('/vendor/three', express.static(path.join(__dirname, 'node_modules/three')));
-app.use('/vendor/fonts', express.static(path.join(__dirname, 'node_modules/@fontsource')));
-app.use('/vendor/qrcode', express.static(path.join(__dirname, 'node_modules/qrcode-generator/dist')));
+serveGameFiles(app, __dirname); // game files and libraries, compressed and cached (server-static.js)
 app.get('/health', (_req, res) => res.send('ok'));
 
 const server = createServer(app);
@@ -41,7 +38,7 @@ function createRoom() {
   const game = new Game(code, (state, events) => {
     io.to(code).emit('state', { state, events });
     if (state.status !== lastStatus) { lastStatus = state.status; roomPresenceChanged(game); }
-  });
+  }, { awayMs: Number(process.env.AWAY_MS) || undefined });
   rooms.set(code, game);
   return game;
 }
@@ -50,7 +47,7 @@ function attach(socket, game, player) {
   socket.data.code = game.code;
   socket.data.pid = player.id;
   socket.join(game.code);
-  player.connected = true;
+  game.reconnect(player); // if a computer was playing for them, they get control back at once
   presenceChanged(socket.data.pub);
 }
 
@@ -58,7 +55,7 @@ function attach(socket, game, player) {
 setInterval(() => {
   const now = Date.now();
   for (const g of rooms.values()) {
-    if (g.status !== 'playing' || !g.players.some((p) => p.bot && !p.bankrupt)) continue;
+    if (g.status !== 'playing' || !g.players.some((p) => (p.bot || g.isAway(p)) && !p.bankrupt)) continue;
     if (!g.players.some((p) => !p.bot && p.connected)) continue; // nobody is watching: pause the bots
     if (now - g.lastAnimAt < 3800) continue;
     try { botStep(g); } catch (e) { console.error('[bot]', e); }

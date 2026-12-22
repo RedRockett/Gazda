@@ -16,7 +16,7 @@ const copy = (from, to = from) => {
   fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
   fs.copyFileSync(path.join(root, from), path.join(out, to));
 };
-for (const f of ['main.js', 'scene.js', 'world.js', 'scenery.js', 'dice.js', 'icons.js', 'friends.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
+for (const f of ['main.js', 'scene.js', 'world.js', 'scenery.js', 'dice.js', 'icons.js', 'friends.js', 'closeup.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'ui-icons.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
 copy('shared/board.js');
 copy('shared/laws.js');
 copy('game/engine.js');
@@ -27,12 +27,14 @@ copy('game/bots.js');
 let html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 html = html.replace(/href="\/vendor\/fonts\/(\w+)\/(\d+)\.css"/g, (_, fam, w) => `href="${cdn}/@fontsource/${fam}@5/${w}.css"`);
 html = html.replace('href="/style.css"', 'href="./style.css"');
+// the preload list uses server addresses; the demo finds its modules itself
+html = html.replace(/\s*<!-- fetch all the game's modules[^>]*-->(\s*<link rel="modulepreload"[^>]*>)+/, '');
 // the demo runs embedded on another site: no home-screen app manifest there
 html = html.replace(/\s*<!-- "Add to Home Screen"[\s\S]*?<meta name="theme-color" content="#3a2c52" \/>/, '');
 html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type="importmap">
     {
       "imports": {
-        "three": "${cdn}/three@${THREE_VERSION}/build/three.module.js",
+        "three": "${cdn}/three@${THREE_VERSION}/build/three.module.min.js",
         "three/addons/": "${cdn}/three@${THREE_VERSION}/examples/jsm/",
         "/shared/board.js": "./shared/board.js",
         "/shared/laws.js": "./shared/laws.js",
@@ -40,7 +42,7 @@ html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type
       }
     }
   </script>`);
-html = html.replace('<script src="/socket.io/socket.io.js"></script>', '<script type="module" src="./demo/fake-io.js"></script>');
+html = html.replace('<script src="/socket.io/socket.io.min.js"></script>', '<script type="module" src="./demo/fake-io.js"></script>');
 html = html.replace('src="/main.js"', 'src="./main.js"');
 html = html.replace('<title>GAZDA — 3D board game</title>', `<title>GAZDA — 3D board game demo</title>
   <meta name="claude:search" content="A playable 3D property-trading board game in the browser, set in Serbia, with a miniature city in the middle of the board. You play against two computer players: roll the dice, buy streets, build houses and hotels, trade and bankrupt your rivals. Similar to Monopoly." />

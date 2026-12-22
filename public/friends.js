@@ -1,5 +1,6 @@
 // Friends: a personal friend code, friend requests, who's online, and room invites.
 // The friend list is kept in this browser; the server only relays requests and shows presence.
+import { ic } from './ui-icons.js';
 
 const CODE_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const randHex = (bytes) => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -57,7 +58,7 @@ export function initFriends(socket, ui) {
     changed();
   });
   socket.on('friend:invited', ({ from, room }) => {
-    openModal(`<h2>🎲 Game invite</h2>
+    openModal(`<h2>${ic('dice')} Game invite</h2>
       <p><b>${esc(from)}</b> invites you to play GAZDA in room <b>${esc(room)}</b>.</p>
       <div class="modal-actions"><button id="inv-no">Not now</button><button class="primary" id="inv-yes">Join room</button></div>`);
     document.getElementById('inv-no').onclick = closeModal;
@@ -80,7 +81,7 @@ export function initFriends(socket, ui) {
 
   function renderModal() {
     const sorted = [...friends].sort((a, b) => (status.get(b.pub)?.online ? 1 : 0) - (status.get(a.pub)?.online ? 1 : 0));
-    openModal(`<h2>👥 Friends</h2>
+    openModal(`<h2>${ic('people')} Friends</h2>
       <div class="my-code">Your friend code <strong>${profile.code}</strong>
         <button id="fr-copy">Copy</button></div>
       <p class="hint" style="text-align:left">Give this code to a friend, or type theirs below to send a friend request.</p>

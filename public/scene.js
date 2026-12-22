@@ -63,6 +63,8 @@ function drawBoardTexture() {
     const fill = ctx.fillText.bind(ctx), stroke = ctx.strokeText.bind(ctx);
     ctx.fillText = (t, ...a) => fill(translit(String(t)), ...a);
     ctx.strokeText = (t, ...a) => stroke(translit(String(t)), ...a);
+    const measure = ctx.measureText.bind(ctx);
+    ctx.measureText = (t) => measure(translit(String(t))); // so Cyrillic names are fitted by their own width
   }
   ctx.scale(TEX_REAL / TEX, TEX_REAL / TEX); // draw in layout units, rendered at full resolution
   const px = (v) => (v + H) * U;
@@ -115,6 +117,22 @@ function drawBoardTexture() {
   return cv;
 }
 
+// Long one-word names are split where the word itself joins, or they'd be tiny on the board
+const SPLIT = { PETROVARADIN: 'PETRO- VARADIN', ELEKTROPRIVREDA: 'ELEKTRO- PRIVREDA' };
+
+// Text as large as fits a box: tries every size and line split, and may squeeze letters a little
+// (long single words like PETROVARADIN stay tall that way). `y` is the middle of the box.
+function fitText(ctx, text, { y, maxW, maxH, max, weight = 700, font = NAME_FONT, squeeze = 1.14 }) {
+  const lead = 1.08;
+  for (let size = max; size >= 18; size--) {
+    ctx.font = `${weight} ${size}px ${font}`;
+    const lines = wrapText(ctx, text, maxW * squeeze);
+    if (lines.length * size * lead > maxH || lines.some((l) => ctx.measureText(l).width > maxW * squeeze)) continue;
+    lines.forEach((l, k) => ctx.fillText(l, 0, y + (k - (lines.length - 1) / 2) * size * lead, maxW));
+    return;
+  }
+}
+
 function drawTile(ctx, i, px) {
   const t = TILES[i], g = tileGeom(i);
   ctx.save();
@@ -129,12 +147,9 @@ function drawTile(ctx, i, px) {
   const w = W * U, h = C * U; // local frame: width along the edge, "up" = towards the board centre
   ctx.strokeStyle = LINE; ctx.lineWidth = 5;
   ctx.strokeRect(-w / 2, -h / 2, w, h);
-  const name = (y, size = 34) => {
-    ctx.font = `600 ${size}px ${NAME_FONT}`;
-    const lines = wrapText(ctx, t.name.toUpperCase(), w - 26);
-    lines.forEach((l, k) => ctx.fillText(l, 0, y + k * (size + 4)));
-  };
-  const price = (txt) => { ctx.font = `500 27px ${BODY_FONT}`; ctx.fillStyle = INK; ctx.fillText(txt, 0, h / 2 - 34); };
+  // the name fills the space between `top` and `bottom`; the price sits along the outer edge
+  const name = (top, bottom, max) => fitText(ctx, SPLIT[t.name.toUpperCase()] || t.name.toUpperCase(), { y: (top + bottom) / 2, maxW: w - 32, maxH: bottom - top, max });
+  const price = (txt) => { ctx.fillStyle = INK; fitText(ctx, txt, { y: h / 2 - 38, maxW: w - 40, maxH: 60, max: 44, font: BODY_FONT, squeeze: 1 }); };
 
   switch (t.type) {
     case 'property': {
@@ -145,33 +160,33 @@ function drawTile(ctx, i, px) {
       ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-w / 2, -h / 2, w, 6);
       ctx.strokeRect(-w / 2, -h / 2, w, band);
       ctx.fillStyle = INK;
-      name(-h / 2 + band + 44);
+      name(-h / 2 + band + 12, h / 2 - 76, 58);
       price(`${t.price} din`);
       break;
     }
     case 'station':
-      name(-h / 2 + 42, 28);
-      (t.name.includes('Aerodrom') ? ICONS.plane : ICONS.train)(ctx, 120);
+      name(-h / 2 + 10, -42, 50);
+      ctx.save(); ctx.translate(0, 38); (t.name.includes('Aerodrom') ? ICONS.plane : ICONS.train)(ctx, 112); ctx.restore();
       price(`${t.price} din`);
       break;
     case 'utility':
-      name(-h / 2 + 42, 28);
-      ctx.save(); ctx.translate(0, 18); (t.icon === '⚡' ? ICONS.bolt : ICONS.drop)(ctx, 130); ctx.restore();
+      name(-h / 2 + 10, -42, 50);
+      ctx.save(); ctx.translate(0, 38); (t.icon === '⚡' ? ICONS.bolt : ICONS.drop)(ctx, 118); ctx.restore();
       price(`${t.price} din`);
       break;
     case 'chance':
-      ctx.fillStyle = '#c7660f'; ctx.font = `600 36px ${NAME_FONT}`;
-      ctx.fillText('ŠANSA', 0, -h / 2 + 46);
-      ctx.save(); ctx.translate(0, 30); ICONS.question(ctx, 190); ctx.restore();
+      ctx.fillStyle = '#c7660f';
+      fitText(ctx, 'ŠANSA', { y: -h / 2 + 52, maxW: w - 24, maxH: 80, max: 66 });
+      ctx.save(); ctx.translate(0, 48); ICONS.question(ctx, 190); ctx.restore();
       break;
     case 'chest':
-      ctx.fillStyle = '#1f5f8f'; ctx.font = `600 30px ${NAME_FONT}`;
-      ctx.fillText('OPŠTINSKA', 0, -h / 2 + 42); ctx.fillText('KASA', 0, -h / 2 + 76);
-      ctx.save(); ctx.translate(0, 40); ICONS.chest(ctx, 150); ctx.restore();
+      ctx.fillStyle = '#1f5f8f';
+      fitText(ctx, 'OPŠTINSKA KASA', { y: -h / 2 + 68, maxW: w - 24, maxH: 116, max: 52 });
+      ctx.save(); ctx.translate(0, 66); ICONS.chest(ctx, 150); ctx.restore();
       break;
     case 'tax':
-      name(-h / 2 + 44, 30);
-      ctx.save(); ctx.translate(0, 30); (t.amount >= 200 ? ICONS.bag : ICONS.ring)(ctx, 130); ctx.restore();
+      name(-h / 2 + 10, -42, 50);
+      ctx.save(); ctx.translate(0, 42); (t.amount >= 200 ? ICONS.bag : ICONS.ring)(ctx, 118); ctx.restore();
       price(`Plati ${t.amount} din`);
       break;
     default: break;
@@ -214,7 +229,7 @@ function drawCorner(ctx, i, g) {
     ctx.fillStyle = '#ffffff'; ctx.font = `700 50px ${NAME_FONT}`;
     ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 6; ctx.strokeText('ZATVOR', 0, 0); ctx.fillText('ZATVOR', 0, 0);
     ctx.restore();
-    ctx.fillStyle = INK; ctx.font = `600 40px ${NAME_FONT}`;
+    ctx.fillStyle = INK; ctx.font = `700 54px ${NAME_FONT}`;
     ctx.save(); ctx.translate(-s / 2 + 48, -s / 2 + s * 0.32); ctx.rotate(Math.PI / 2); ctx.fillText('SAMO U', 0, 0); ctx.restore();
     ctx.fillText('POSETI', -s / 2 + s * 0.6, s / 2 - 48);
     return;
@@ -1028,7 +1043,7 @@ export class BoardScene {
         const b = events.find((x) => x.type === 'buy' && x.tile === e.tile);
         if (b) { b.pay = e; return; }
       }
-      if (['dice', 'move', 'money', 'buy', 'mortgage', 'bankrupt', 'build', 'law', 'proposal', 'card', 'military'].includes(e.type)) out.push(e);
+      if (['dice', 'move', 'money', 'buy', 'unsold', 'mortgage', 'bankrupt', 'build', 'law', 'proposal', 'card', 'military'].includes(e.type)) out.push(e);
     });
     return out;
   }
@@ -1037,7 +1052,8 @@ export class BoardScene {
     switch (e.type) {
       case 'dice': return this.onDice?.(e);
       case 'move': this.beginFollow(e.pid); return this.moveToken(e);
-      case 'buy': if (!this.follow) { const g = tileGeom(e.tile); this.shotAt(new THREE.Vector3(g.x, BOARD_Y, g.z)); } return FX.bought(this, e, e.pay);
+      case 'buy': if (!this.follow) { const g = tileGeom(e.tile); this.shotAt(new THREE.Vector3(g.x, BOARD_Y, g.z)); } return e.auction ? FX.auctionSold(this, e, e.pay) : FX.bought(this, e, e.pay);
+      case 'unsold': if (!this.follow) { const g = tileGeom(e.tile); this.shotAt(new THREE.Vector3(g.x, BOARD_Y, g.z)); } return FX.unsold(this, e);
       case 'mortgage': return FX.mortgaged(this, e);
       case 'proposal': sfx.gavel(1); return null;
       case 'military': return this.moveMilitary(e);
@@ -1167,6 +1183,7 @@ export class BoardScene {
     }
     tk.pos = e.to;
     this.flashTile(e.to);
+    this.onLand?.(e);
     if (e.salary?.length) for (const m of e.salary.splice(0)) await FX.salary(this, m);
   }
 

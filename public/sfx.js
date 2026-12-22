@@ -176,6 +176,23 @@ const POOLS = {
     (c, t, p, n = 2) => { for (let k = 0; k < n; k++) { tone(c, t + k * 0.2, 320 * p, 0.07, { type: 'square', vol: 0.05, glide: 180 }); tone(c, t + k * 0.2, 180 * p, 0.12, { vol: 0.3, glide: 110 }); } },
     (c, t, p, n = 2) => { for (let k = 0; k < n; k++) { tone(c, t + k * 0.25, 200 * p, 0.11, { type: 'triangle', vol: 0.3, glide: 120 }); hiss(c, t + k * 0.25, 0.05, { vol: 0.15, type: 'lowpass', freq: 1400 }); } },
   ],
+  // auctions: a coin clink for a new bid, a "you were outbid" alert, a clock tick, and an "aww" when nobody bids
+  bid: [
+    (c, t, p) => { tone(c, t, 1560 * p, 0.12, { type: 'triangle', vol: 0.12 }); tone(c, t + 0.06, 2340 * p, 0.18, { vol: 0.08 }); },
+    (c, t, p) => { tone(c, t, 1320 * p, 0.1, { type: 'triangle', vol: 0.12 }); tone(c, t + 0.05, 1980 * p, 0.2, { vol: 0.07 }); },
+    (c, t, p) => { hiss(c, t, 0.03, { vol: 0.08, freq: 6000, q: 2 }); tone(c, t, 1760 * p, 0.16, { type: 'triangle', vol: 0.11 }); },
+  ],
+  outbid: [
+    (c, t, p) => { tone(c, t, 660 * p, 0.12, { type: 'square', vol: 0.05 }); tone(c, t + 0.13, 440 * p, 0.2, { type: 'square', vol: 0.05 }); },
+    (c, t, p) => { tone(c, t, 587 * p, 0.12, { type: 'triangle', vol: 0.16 }); tone(c, t + 0.12, 392 * p, 0.22, { type: 'triangle', vol: 0.16 }); },
+  ],
+  tick: [
+    (c, t, p) => { hiss(c, t, 0.03, { vol: 0.25, freq: 3200 * p, q: 4 }); tone(c, t, 1200 * p, 0.04, { type: 'square', vol: 0.03 }); },
+  ],
+  aww: [
+    (c, t, p) => { tone(c, t, 392 * p, 0.35, { type: 'sawtooth', vol: 0.05, glide: 370 * p }); tone(c, t + 0.35, 370 * p, 0.35, { type: 'sawtooth', vol: 0.05, glide: 349 * p }); tone(c, t + 0.7, 349 * p, 0.8, { type: 'sawtooth', vol: 0.05, glide: 300 * p }); },
+    (c, t, p) => { tone(c, t, 330 * p, 0.5, { type: 'triangle', vol: 0.18, glide: 300 * p }); tone(c, t + 0.45, 262 * p, 0.9, { type: 'triangle', vol: 0.16, glide: 220 * p }); },
+  ],
   // drawing a card
   card: [
     (c, t, p) => { hiss(c, t, 0.22, { vol: 0.09, freq: 1800 * p, to: 4500 * p, q: 0.8 }); hiss(c, t + 0.25, 0.03, { vol: 0.12, freq: 3000, q: 1 }); },
@@ -215,6 +232,10 @@ export const sfx = {
   thunder: () => play('thunder', POOLS.thunder),
   gavel: (n = 2) => play('gavel', POOLS.gavel, n),
   card: () => play('card', POOLS.card),
+  bid: () => play('bid', POOLS.bid),
+  outbid: () => play('outbid', POOLS.outbid),
+  tick: () => play('tick', POOLS.tick),
+  aww: () => play('aww', POOLS.aww),
   step: () => play('step', POOLS.step),
   dice: (v = 1) => play('dice', POOLS.dice, v),
 };

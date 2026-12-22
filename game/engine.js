@@ -40,6 +40,7 @@ export class Game {
     this.onFlush = onFlush || (() => {});
     this.auctionMs = opts.auctionMs ?? 15000;
     this.auctionExtendMs = opts.auctionExtendMs ?? 7000;
+    this.awayMs = opts.awayMs ?? 60000; // how long a disconnected player has before a computer plays for them
     this.status = 'lobby'; // lobby | playing | ended
     this.players = [];
     this.hostId = null;
@@ -118,7 +119,7 @@ export class Game {
       players: this.players.map((p) => ({
         id: p.id, name: p.name, color: p.color, token: p.token, money: p.money, pos: p.pos,
         inJail: p.inJail, jailTurns: p.jailTurns, jailCards: p.jailCards.length,
-        bankrupt: p.bankrupt, connected: p.connected, ready: !!p.ready, bot: !!p.bot,
+        bankrupt: p.bankrupt, connected: p.connected, ready: !!p.ready, bot: !!p.bot, away: this.isAway(p),
       })),
       settings: this.settings,
       laws: this.laws,
@@ -177,15 +178,56 @@ export class Game {
   }
 
   removeFromLobby(p) {
+    clearTimeout(p.awayTimer);
     this.players = this.players.filter((x) => x !== p);
     this.addLog(`${p.name} left.`);
     // hosting passes to a person, never to a computer player; with only computers left, the next person in becomes host
     if (this.hostId === p.id) this.hostId = this.players.find((x) => !x.bot)?.id ?? null;
   }
 
+  // ---------- disconnects ----------
+  // p.gone: disconnected for longer than the grace period. In a running game a computer then plays for
+  // them (see isAway and bots.js) until they come back; if they were the host, hosting passes on.
+  isAway(p) { return !!p.gone && this.status === 'playing' && !p.bot && !p.bankrupt; }
+
   setConnected(p, connected) {
-    p.connected = connected;
+    if (connected) this.reconnect(p);
+    else {
+      p.connected = false;
+      clearTimeout(p.awayTimer);
+      p.awayTimer = setTimeout(() => {
+        if (p.connected || !this.players.includes(p)) return;
+        p.gone = true;
+        // with nobody left in the room there is no one to tell, and the room's idle clock keeps running
+        if (this.updateAway()) this.flush();
+      }, this.awayMs);
+      p.awayTimer.unref?.();
+    }
     this.flush();
+  }
+
+  // Back in control at once (the caller flushes, so the browser can be told who it is first)
+  reconnect(p) {
+    clearTimeout(p.awayTimer);
+    p.connected = true; p.gone = false;
+    if (p.awayNoted) { p.awayNoted = false; if (!p.bankrupt) this.addLog(`${p.name} is back and playing again.`); }
+    this.updateAway();
+  }
+
+  // Pass hosting on from a host who is gone, and announce takeovers. Returns false if nobody is here.
+  updateAway() {
+    const here = this.players.filter((q) => !q.bot && q.connected);
+    if (!here.length) return false;
+    const host = this.player(this.hostId);
+    if (host?.gone) {
+      const next = here.find((q) => !q.bankrupt) || here[0];
+      this.hostId = next.id;
+      this.addLog(`👑 ${next.name} is now the host.`);
+    }
+    for (const q of this.players) {
+      if (this.isAway(q) && !q.awayNoted) { q.awayNoted = true; this.addLog(`🤖 ${q.name} is offline, so a computer plays for them until they return.`); }
+    }
+    return true;
   }
 
   // ---------- action entry point ----------
@@ -229,6 +271,7 @@ export class Game {
       console.error('[game error]', e);
       err = 'Something went wrong on the server.';
     }
+    this.updateAway();
     this.flush();
     return err;
   }
@@ -333,7 +376,7 @@ export class Game {
     const T = this.settings.turnTimer;
     const p = this.current();
     // no timer for bots, during auctions, or while a player is in debt (they need time to raise money)
-    if (this.status !== 'playing' || !T || this.auction || this.vote || !p || p.bot || p.money < 0) { this.clearTurnTimer(); return; }
+    if (this.status !== 'playing' || !T || this.auction || this.vote || !p || p.bot || this.isAway(p) || p.money < 0) { this.clearTurnTimer(); return; }
     const key = `${this.turnSerial}|${this.turn.phase}|${this.lastDiceAt}`;
     if (key === this.timerKey) return;
     clearTimeout(this.turnTimer);
@@ -845,9 +888,10 @@ export class Game {
       this.pay(winner, null, a.bid, false, { reason: 'buy', tile: a.tile });
       this.owners[a.tile] = winner.id;
       this.addLog(`${winner.name} won ${t.name} at auction for ${money(a.bid)}.`);
-      this.emit({ type: 'buy', pid: winner.id, tile: a.tile });
+      this.emit({ type: 'buy', pid: winner.id, tile: a.tile, auction: true, amount: a.bid });
     } else {
       this.addLog(`No bids — ${t.name} stays with the bank.`);
+      this.emit({ type: 'unsold', tile: a.tile });
     }
     if (this.status !== 'playing') return;
     this.turn.phase = 'resolving';
@@ -1066,7 +1110,7 @@ export class Game {
     if (this.current() === p && !this.auction) this.advanceTurn();
   }
 
-  dispose() { clearTimeout(this.auctionTimer); clearTimeout(this.voteTimer); this.clearTurnTimer(); }
+  dispose() { for (const p of this.players) clearTimeout(p.awayTimer); clearTimeout(this.auctionTimer); clearTimeout(this.voteTimer); this.clearTurnTimer(); }
 
   // Things that happen once every player has had a turn
   endOfRound() {

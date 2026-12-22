@@ -1,6 +1,33 @@
 // Serbian (Latin) translations. Keys are the English text exactly as the game shows it.
 // Cyrillic is produced from these automatically (see i18n.js).
 export const SR = {
+"🤖 playing for them": "🤖 igra umesto njih",
+"A computer plays for them until they come back": "Kompjuter igra umesto njih dok se ne vrate",
+"For sale": "Na prodaju",
+"Game invite": "Poziv u igru",
+// button texts without their emoji (the icons are drawn in ui-icons.js)
+"3D Belgrade": "3D Beograd",
+"Online rooms": "Onlajn sobe",
+"Easy–Hard bots": "Botovi: lako–teško",
+"Friends": "Prijatelji",
+"Add computer player": "Dodaj kompjuterskog igrača",
+"Roll for doubles": "Baci za duple",
+"Use card": "Iskoristi kartu",
+"Roll dice": "Baci kocke",
+"Propose a law": "Predloži zakon",
+"End turn": "Završi potez",
+"Wait": "Čekaj",
+"Waiting for everyone to vote on the new law…": "Čekamo da svi glasaju o novom zakonu…",
+"The laws of GAZDA": "Zakoni GAZDE",
+"Resume game": "Nastavi igru",
+"Add friends with the Friends button to invite them here in one tap.": "Dodaj prijatelje dugmetom Prijatelji da ih pozoveš jednim dodirom.",
+"Also in the music player": "Takođe u muzičkom plejeru",
+"SOLD AT AUCTION": "PRODATO NA AUKCIJI",
+"UNSOLD": "NEPRODATO",
+"Stays with the bank": "Ostaje banci",
+"Going once…": "Prvi put…",
+"Going twice…": "Drugi put…",
+"Last call!": "Treći put!",
 "Auto end turn": "Automatski kraj poteza",
 "When your move is done, the turn passes after 3 seconds (tap Wait to build or trade first)": "Kad završiš potez, red prelazi na sledećeg posle 3 sekunde (dodirni Čekaj da prvo gradiš ili trguješ)",
 "✋ Wait": "✋ Čekaj",
@@ -602,6 +629,13 @@ export const SR = {
 
 // Text with names or amounts in it: English template ({} = a value) → Serbian ({1}, {2}… = those values).
 export const SR_PATTERNS = [
+["🤖 {} is offline, so a computer plays for them until they return.", "🤖 {1} nije na mreži, pa kompjuter igra umesto njega dok se ne vrati."],
+["{} is back and playing again.", "{1} se vratio i ponovo igra."],
+["👑 {} is now the host.", "👑 {1} je sada domaćin."],
+["{} × dice", "{1} × kocke"],
+["Return to room {}", "Vrati se u sobu {1}"],
+["Trade offer from {}", "Ponuda za razmenu od: {1}"],
+["You were outbid: {}", "Neko je ponudio više: {1}"],
 ["Ending your turn in {}…", "Potez se završava za {1}…"],
 ["↩ Return to room {}", "↩ Vrati se u sobu {1}"],
 ["Your seat in room {} is no longer there.", "Tvoje mesto u sobi {1} više ne postoji."],
@@ -879,8 +913,8 @@ export const SR_PATTERNS = [
 "{1} je GAZDA!"
 ],
 [
-"· {} players · ⚖️ Nomicopoly",
-"· {1} igrača · ⚖️ Nomicopoly"
+"· {} players · Nomicopoly",
+"· {1} igrača · Nomicopoly"
 ],
 [
 "· {} players",

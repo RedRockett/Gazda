@@ -481,6 +481,51 @@ export async function bought(s, e, pay) {
   await sleep(700);
 }
 
+// Won at auction: a gavel bangs three times on the street, a banner shows the price, then the usual SOLD
+export async function auctionSold(s, e, pay) {
+  const color = colorOf(s, e.pid);
+  const pos = tileSpot(e.tile, 0);
+  const gavel = new THREE.Group();
+  const wood = new THREE.MeshStandardMaterial({ color: '#6b3f22', roughness: 0.45 });
+  const band = new THREE.MeshStandardMaterial({ color: '#d4af37', metalness: 0.8, roughness: 0.3 });
+  const head = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.6, 18), wood); head.rotation.z = Math.PI / 2;
+  for (const x of [-0.22, 0.22]) { // bands wrap the head (its own axis is y)
+    const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.05, 18), band); b.position.y = x; head.add(b); }
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 1.1, 10), wood); handle.position.set(0, 0, 0.6); handle.rotation.x = Math.PI / 2;
+  const arm = new THREE.Group(); arm.add(head, handle);
+  head.position.set(0, 0, 0);
+  gavel.add(arm);
+  arm.position.set(0, 0, 0);
+  gavel.position.copy(pos).add(new THREE.Vector3(0, 0.25, 0));
+  gavel.lookAt(new THREE.Vector3(0, gavel.position.y, 0)); // handle points to the centre of the board
+  gavel.scale.setScalar(1.8); // big enough to read from the default camera
+  gavel.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  s.scene.add(gavel);
+  const tw = (s.ambientTween || s.tween).bind(s);
+  let card = null; // the SOLD AT AUCTION banner, closed once the purchase has played
+  // swing in, then three strikes
+  await tw(350, (t) => { arm.position.y = 1.6 * (1 - t) + 0.45 * t; arm.rotation.x = -1.1 * (1 - t) - 0.5 * t; });
+  for (let k = 0; k < 3; k++) {
+    await tw(140, (t) => { arm.rotation.x = -0.5 + 0.5 * t * t; arm.position.y = 0.45 - 0.29 * t * t; });
+    sfx.gavel(1);
+    dust(s, pos.clone().setY(BOARD_Y + 0.05), { n: 6 });
+    if (k === 2) card = banner(s, tileSpot(e.tile, 2.5), { title: 'SOLD AT AUCTION', amount: din(e.amount || 0), line: `${nameOf(s, e.pid)} · ${TILES[e.tile].name}`, color });
+    await tw(k === 2 ? 260 : 180, (t) => { arm.rotation.x = -0.5 * t; arm.position.y = 0.16 + 0.29 * t; });
+  }
+  tw(400, (t) => { arm.position.y = 0.45 + t * 1.6; gavel.traverse((m) => { if (m.isMesh) { m.material.transparent = true; m.material.opacity = 1 - t; } }); })
+    .then(() => { s.scene.remove(gavel); gavel.traverse((m) => m.geometry?.dispose()); wood.dispose(); band.dispose(); });
+  await bought(s, e, pay);
+  card?.close();
+}
+
+// Nobody bid: a grey UNSOLD stamp, and the street stays with the bank
+export async function unsold(s, e) {
+  const pos = tileSpot(e.tile, 0);
+  sfx.aww();
+  floatText(s, tileSpot(e.tile, 1.3), 'Stays with the bank', '#e8e2d8', { size: 0.32, rise: 0.5, dur: 2000 });
+  await stamp(s, pos, 'UNSOLD', '#7a7f87', { size: 1.1, hold: 1000, angle: (Math.random() - 0.5) * 0.4 });
+}
+
 export async function mortgaged(s, e) {
   const pos = tileSpot(e.tile, 0);
   if (e.on) await stamp(s, pos, 'MORTGAGED', '#b3261e', { size: 1.2, hold: 900 });

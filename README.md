@@ -245,6 +245,7 @@ Run `npm test` to play 400 random games against the rules engine. It checks that
 
 ```
 server.js          web server, multiplayer rooms, friends and invites (Express + Socket.IO)
+server-static.js   sends the page's files compressed, with versioned addresses for the libraries
 game/engine.js     all game rules (the server is the referee; browsers can't cheat)
 shared/board.js    board, prices, rents, cards, used by both server and browser
 public/index.html  page layout
@@ -277,6 +278,10 @@ GAZDA is an original game. It uses no Monopoly names, artwork or logos. The gene
 - **Full screen**: the ⛶ button in the top bar (and next to 🎵 on the home page), ☰ Menu → Settings → Full screen, or press **F**. iPhones don't let web pages go full screen; there, tap Share → **Add to Home Screen** and open GAZDA from the home-screen icon instead.
 - **Table & scene**: 8 scenes — Terrace, Kafana night, Winter (Kopaonik lodge), Sunset beach, Casino, River splav, Village (selo) and Rooftop. Each has props around the table, a backdrop (skyline, mountains, sea, village), things that always move (smoke, waves, ski lift, slot machines, chickens, neon, searchlights…) and occasional little events (a cat on the terrace, a waiter, a skier or deer, a dolphin or speedboat, a jackpot, a tour boat, a tractor or sheep, fireworks or a plane). Code: `public/scenery.js`.
 - **Auto end turn** (☰ Menu → Settings, on by default): when your move is done and you owe nothing, the turn passes after 3 seconds. Tap ✋ Wait to build or trade first; it pauses while a window is open.
+- **Nobody gets stuck**: 60 seconds after a player disconnects, a computer plays carefully for them until they return, and hosting passes to another connected person.
+- **Auctions**: a gavel and banner for a win, an UNSOLD stamp when nobody bids, bid and outbid sounds, and "Going once… Going twice… Last call!".
+- **Easier to read**: bigger street names and prices, and a close-up card when a piece lands (or when you point at a space).
+- **Own icon set** for buttons and menus: `public/ui-icons.js`.
 - **Languages**: English, Srpski (latinica) and Српски (ћирилица). Pick one on the home page, in the room header or in ☰ Menu → Settings; the choice is remembered. Each player sees the game in their own language, even in the same room: the game log, cards, laws and server messages are translated in the browser (`public/i18n.js`, phrases in `public/i18n-sr.js`). Cyrillic is generated from the Latin text, and the printed board switches to Cyrillic too. To add or fix a phrase, edit `public/i18n-sr.js`: the key is the English text exactly as the game shows it, and `{}` in a pattern stands for a name or amount.
 - **Bigger board, pop-up actions**: the camera fits the whole board as large as the screen allows. The Roll / Propose buttons pop up beside the board (bottom-right on wide screens and in phone landscape, bottom in portrait) and shrink to a small status pill while you wait.
 - **Phones**: dedicated portrait and landscape layouts; the money panel can be shrunk with « / », 📋 opens or folds the properties panel, and the camera refits when you rotate the phone. Fixed the shimmering river in portrait.
