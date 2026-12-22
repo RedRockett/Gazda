@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { sfx } from './sfx.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { animScale } from '/shared/tempo.js';
 
 // Box faces in Three.js order: +x, -x, +y, -y, +z, -z
 const FACE_VALUES = [1, 6, 2, 5, 3, 4];
@@ -17,7 +18,7 @@ const PIPS = {
   5: [[0.25, 0.25], [0.75, 0.25], [0.5, 0.5], [0.25, 0.75], [0.75, 0.75]],
   6: [[0.27, 0.22], [0.73, 0.22], [0.27, 0.5], [0.73, 0.5], [0.27, 0.78], [0.73, 0.78]],
 };
-const SPEEDS = { full: [1300, 1000], quick: [800, 450] };
+const SPEEDS = { full: [1300, 750], quick: [800, 450] }; // [throw, hold the result]
 const FADE_MS = 350;
 
 function faceTextures(n) {
@@ -158,7 +159,7 @@ export class DiceOverlay {
   // Plays the throw and resolves when the overlay has faded out.
   play(values, player, label = '', mode = 'full') {
     if (mode === 'off') return Promise.resolve();
-    const [THROW_MS, HOLD_MS] = SPEEDS[mode] || SPEEDS.full;
+    const [THROW_MS, HOLD_MS] = (SPEEDS[mode] || SPEEDS.full).map((ms) => ms * animScale());
     this.init();
     const [a, b] = values;
     const doubles = a === b;
@@ -229,12 +230,12 @@ export class DiceOverlay {
         this.renderer.render(this.scene, this.camera);
         if (elapsed >= THROW_MS + HOLD_MS) {
           el.classList.add('fade');
+          resolve(); // the piece sets off while the overlay fades
           if (elapsed >= THROW_MS + HOLD_MS + FADE_MS) {
             this.renderer.setAnimationLoop(null);
             el.classList.remove('visible', 'fade', 'show-result');
             el.hidden = true;
             window.__diceOverlayActive = false;
-            resolve();
           }
         }
       });

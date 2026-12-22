@@ -21,6 +21,17 @@ export function wrapText(ctx, text, maxW) {
   if (line) lines.push(line);
   return lines;
 }
+// The largest font size (from `max` down to `min`) at which the text fits the box. Sets ctx.font.
+export function fitText(ctx, text, w, h, { max, min, leading = 1.28, font = 'Inter, Arial, sans-serif', weight = 500 }) {
+  for (let size = max; ; size--) {
+    ctx.font = `${weight} ${size}px ${font}`;
+    const lines = wrapText(ctx, text, w), lh = size * leading;
+    const fits = lines.length * lh <= h && lines.every((l) => ctx.measureText(l).width <= w);
+    if (fits || size <= min) return { lines, size, lh, fits };
+  }
+}
+// Where the text goes on a 320×480 card face
+export const CARD_TEXT = { top: 230, w: 268, h: 226, max: 27, min: 18 };
 export function poly(ctx, pts, s) {
   ctx.beginPath();
   pts.forEach(([x, y], k) => (k ? ctx.lineTo(x * s, y * s) : ctx.moveTo(x * s, y * s)));

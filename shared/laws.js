@@ -74,4 +74,3 @@ export function votesRequired(rule, n) {
   if (rule === 'twothirds') return Math.ceil((2 * n) / 3);
   return Math.floor(n / 2) + 1;
 }
-export const VOTE_SECONDS = 30;

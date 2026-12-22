@@ -3,21 +3,40 @@ import { BoardScene, tokenPreview } from './scene.js';
 import { DiceOverlay } from './dice.js';
 import { initFriends } from './friends.js';
 import { createCloseup } from './closeup.js';
+import { createAfterlife } from './afterlife.js';
 import { mountBackdrop } from './backdrop.js';
 import { ic, mountIcons } from './ui-icons.js';
 import { startPageTranslation, setLang, getLang, LANGS, isSerbian } from './i18n.js';
 import { setSfxVolume, sfx } from './sfx.js';
+import { setClock, clockHtml, endScreenHtml, endFootHtml, drawWealthChart } from './endgame.js';
 import { MusicPlayer, TRACKS } from './music.js';
 import { LAWS, LAW_GROUPS, LAW_BY_KEY, lawText, startingLaws } from '/shared/laws.js';
+import { setSpeed, tempo } from '/shared/tempo.js';
 import { TILES, GROUPS, GROUP_TILES, RULES, OWNABLE, PLAYER_COLORS, PLAYER_TOKENS, PIECE_NAMES, mortgageValue, unmortgageCost } from '/shared/board.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const din = (n) => `${n} ${RULES.currency}`;
-// A player's colour as text on the cream UI: very light colours (white) become a readable grey
-function ink(hex = '#888') {
-  const n = parseInt(hex.slice(1), 16), r = n >> 16, g = (n >> 8) & 255, b = n & 255;
-  return 0.299 * r + 0.587 * g + 0.114 * b > 215 ? '#8f8a80' : hex;
+// A colour as text on the current panels: nudged darker (or lighter, on the dark scene themes) until it reads well
+const luma = (c) => { const [r, g, b] = c.map((v) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const rgbOf = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+const themeSurface = () => (getComputedStyle(document.body).getPropertyValue('--surface').trim().match(/^#[0-9a-f]{6}$/i) || ['#ffffff'])[0];
+function ink(hex = '#888888') {
+  const bg = luma(rgbOf(themeSurface())), to = bg > 0.18 ? 0 : 255;
+  let c = rgbOf(hex);
+  for (let i = 0; i < 20; i++) {
+    const l = luma(c);
+    if ((Math.max(l, bg) + 0.05) / (Math.min(l, bg) + 0.05) >= 6) break;
+    c = c.map((v) => Math.round(v + (to - v) * 0.1));
+  }
+  return `rgb(${c.join(',')})`;
+}
+// The player's exact colour as a dot with an outline, so black and white ones show on every panel
+const pdot = (p) => `<i class="pdot" style="background:${p?.color || '#888888'}"></i>`;
+// The panels dress for the scene during a game; the lobby and home page keep their own look
+function applyTheme() {
+  const playing = state && state.status !== 'lobby' && !$('game').hidden;
+  if (playing) document.body.dataset.theme = state.settings?.scene || 'terrace'; else delete document.body.dataset.theme;
 }
 const pieceImg = (p, cls = 'mini') => `<img class="${cls}" src="${tokenPreview(p.token, p.color)}" alt="${PIECE_NAMES[p.token]}" title="${PIECE_NAMES[p.token]}">`;
 
@@ -32,7 +51,8 @@ const diceOverlay = new DiceOverlay();
 
 // ---------- settings (kept in this browser) ----------
 const SETTINGS_KEY = 'gazda.settings';
-const settings = { sound: true, dice: 'full', quality: 'high', life: true, follow: true, autoCam: true, autoEnd: true, sfxVolume: 0.7 };
+const settings = { sound: true, dice: 'full', quality: 'high', life: true, follow: true, autoCam: true, autoEnd: true, reactions: true, sfxVolume: 0.7,
+  cinema: !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, daylight: true };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}); } catch { /* defaults */ }
 function saveSettings() {
   try {
@@ -43,7 +63,9 @@ function saveSettings() {
 }
 function applySettings() {
   setSfxVolume(settings.sfxVolume);
-  if (scene) { scene.setQuality(settings.quality); scene.city.setLife(settings.life); scene.lifeOn = settings.life; scene.autoReturn = settings.autoCam; scene.followEnabled = settings.follow; }
+  if (scene) { scene.setQuality(settings.quality); scene.city.setLife(settings.life); scene.lifeOn = settings.life; scene.autoReturn = settings.autoCam; scene.followEnabled = settings.follow;
+    scene.cinema.enabled = settings.cinema; scene.daylight.enabled = settings.daylight; }
+  afterlife?.place();
   const b = document.getElementById('btn-sound');
   if (b) b.innerHTML = ic(settings.sound ? 'sound' : 'mute');
 }
@@ -51,6 +73,7 @@ const socket = io();
 let state = null;
 let me = null; // my player id
 let scene = null;
+let afterlife = null; // what players who are out can do, and the quick reactions
 let auctionDeadline = 0;
 let pendingRender = false;
 let turnDeadline = 0; // turn timer (match option), in local performance.now() time
@@ -207,7 +230,7 @@ $('btn-leave').onclick = async () => {
 };
 
 function showLobbyJoin() {
-  $('lobby').hidden = false; $('game').hidden = true;
+  $('lobby').hidden = false; $('game').hidden = true; applyTheme();
   $('lobby-join').hidden = false; $('lobby-room').hidden = true;
   $('lobby').classList.remove('in-room');
   renderRejoin();
@@ -261,7 +284,7 @@ if (friends) {
 }
 
 function renderLobby() {
-  $('lobby').hidden = false; $('game').hidden = true;
+  $('lobby').hidden = false; $('game').hidden = true; applyTheme();
   $('lobby-join').hidden = true; $('lobby-room').hidden = false;
   $('lobby').classList.add('in-room');
   $('room-code').textContent = state.code;
@@ -270,9 +293,9 @@ function renderLobby() {
   const max = state.settings.maxPlayers;
   $('seat-count').textContent = `${state.players.length} / ${max}`;
   $('lobby-players').innerHTML = state.players.map((p) => {
-    const badge = p.bot ? '<span class="tag-pill bot">🤖 Computer</span>'
-      : p.id === state.hostId ? '<span class="tag-pill host">👑 Host</span>'
-      : p.ready ? '<span class="tag-pill ok">✓ Ready</span>' : '<span class="tag-pill wait">⏳ Not ready</span>';
+    const badge = p.bot ? `<span class="tag-pill bot">${ic('bot')} Computer</span>`
+      : p.id === state.hostId ? `<span class="tag-pill host">${ic('crown')} Host</span>`
+      : p.ready ? `<span class="tag-pill ok">${ic('check')} Ready</span>` : `<span class="tag-pill wait">${ic('wait')} Not ready</span>`;
     return `<li style="--pc:${p.color}">${pieceImg(p)}
       <span class="grow">${esc(p.name)} ${p.id === me ? '<small>(you)</small>' : ''}
       ${p.connected ? '' : '<small class="hint">offline</small>'}</span>
@@ -285,7 +308,7 @@ function renderLobby() {
   const waiting = state.players.filter((q) => !q.bot && q.id !== state.hostId && !q.ready);
   $('btn-ready').hidden = host || !meP;
   if (meP && !host) {
-    $('btn-ready').textContent = meP.ready ? '✓ Ready (tap to undo)' : "I'm ready";
+    $('btn-ready').innerHTML = meP.ready ? `${ic('check')} Ready (tap to undo)` : "I'm ready";
     $('btn-ready').classList.toggle('primary', !meP.ready);
   }
   $('btn-start').hidden = !host;
@@ -336,12 +359,14 @@ const MATCH_OPTIONS = [
   ['freeParking', 'Free Parking jackpot', [[true, 'On'], [false, 'Off']], 'taxes and fines pile up; land on Parking to win them'],
   ['doubleGo', 'Land on START', [[true, '400'], [false, '200']], 'landing exactly on START pays double'],
   ['scene', 'Table &amp; scene', [['terrace', '🌿 Terrace'], ['kafana', '🏮 Kafana night'], ['winter', '❄️ Winter'], ['beach', '🌅 Sunset beach'], ['casino', '🎰 Casino'], ['splav', '🛶 River splav'], ['selo', '🏡 Village'], ['rooftop', '🌃 Rooftop']], 'where the game is played (everyone sees the same scene)'],
-  ['botLevel', 'Computer players', [['easy', '🙂 Easy'], ['normal', '😐 Normal'], ['hard', '😈 Hard']], 'how well the 🤖 computer players play'],
-  ['nomic', 'Nomicopoly <span class="tag-pill ok">⭐ Recommended</span>', [[true, 'On'], [false, 'Off']], 'players change the rules mid-game by voting on new laws'],
+  ['botLevel', 'Computer players', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], 'how well the computer players play'],
+  ['nomic', `Nomicopoly <span class="tag-pill ok">${ic('star')} Recommended</span>`, [[true, 'On'], [false, 'Off']], 'players change the rules mid-game by voting on new laws'],
+  ['gameLength', 'Game length', [[0, 'No limit'], [30, '30'], [60, '60 ⭐'], [90, '90']], 'in minutes; when time is up, the richest player wins'],
+  ['speed', 'Game speed', [['normal', 'Normal'], ['fast', 'Fast']], 'Fast: quicker dice, walking, computer players, auctions and votes'],
   ['turnTimer', 'Turn timer', [[0, 'Off'], [30, '30s'], [60, '60s'], [90, '90s']], 'out of time: the game moves for you'],
 ];
 const OPTION_GROUPS = [
-  ['dice', 'Game', ['startMoney', 'maxPlayers', 'turnTimer']],
+  ['dice', 'Game', ['startMoney', 'maxPlayers', 'gameLength', 'speed', 'turnTimer']],
   ['house', 'House rules', ['auctions', 'freeParking', 'doubleGo']],
   ['scales', 'Nomicopoly', ['nomic']],
   ['bot', 'Computer players', ['botLevel']],
@@ -358,7 +383,7 @@ const SCENE_ART = {
   selo: ['linear-gradient(#9ccbf0 0 40%, #6f9a42 40% 46%, #7d9b62 46%)', 'radial-gradient(circle, #fbf8f1 0 40%, #b8282e 41% 45%, #fbf8f1 46% 60%, #e9e2d4 61%)'],
   rooftop: ['radial-gradient(circle at 20% 15%, #fff 0 1px, transparent 2px), radial-gradient(circle at 75% 25%, #fff 0 1px, transparent 2px), linear-gradient(#0b1028 0 30%, #26305a 30% 46%, #8d9096 46%)', 'radial-gradient(circle, #34373d 0 60%, #1f2125 61%)'],
 };
-const BOT_ART = { easy: ['🙂', 'Relaxed, makes mistakes'], normal: ['😐', 'Sensible and fair'], hard: ['😈', 'Ruthless deal-maker'] };
+const BOT_ART = { easy: ['faceEasy', 'Relaxed, makes mistakes'], normal: ['faceNormal', 'Sensible and fair'], hard: ['faceHard', 'Ruthless deal-maker'] };
 
 function renderMatchOptions() {
   const host = state.hostId === me;
@@ -374,7 +399,7 @@ function renderMatchOptions() {
       return `<div class="tiles scenes">${opts.map(([v, t]) => btn(key, v, `<span class="art" style="--bg:${SCENE_ART[v][0]};--tb:${SCENE_ART[v][1]}"><i></i></span><span class="tname">${t}</span>`, 'tile')).join('')}</div>`;
     }
     if (key === 'botLevel') {
-      return `<div class="tiles bots">${opts.map(([v]) => btn(key, v, `<span class="face">${BOT_ART[v][0]}</span><b>${v[0].toUpperCase() + v.slice(1)}</b><small>${BOT_ART[v][1]}</small>`, 'tile')).join('')}</div>`;
+      return `<div class="tiles bots">${opts.map(([v]) => btn(key, v, `<span class="face">${ic(BOT_ART[v][0])}</span><b>${v[0].toUpperCase() + v.slice(1)}</b><small>${BOT_ART[v][1]}</small>`, 'tile')).join('')}</div>`;
     }
     return `<div class="set-row"><div><div class="set-label">${label}</div><div class="hint" style="text-align:left">${hint}</div></div>
       <div class="seg">${opts.map(([v, t]) => btn(key, v, t)).join('')}</div></div>`;
@@ -521,10 +546,12 @@ socket.on('state', ({ state: s, events }) => {
     moneyHeld = true;
   }
   state = s;
+  setSpeed(s.settings?.speed); // everyone in the room sees the same pace
   if (s.auction) auctionDeadline = performance.now() + s.auction.remainingMs;
   if (s.status === 'lobby') { renderLobby(); return; }
 
   $('lobby').hidden = true; $('game').hidden = false;
+  applyTheme();
   if (!scene) {
     scene = new BoardScene($('view'), { scene: s.settings?.scene });
     scene.onTileClick = (i) => showDeed(i);
@@ -536,18 +563,25 @@ socket.on('state', ({ state: s, events }) => {
       if (settings.dice === 'off') toast(`${player(e.pid)?.name} rolled ${e.dice[0]} + ${e.dice[1]} = ${e.dice[0] + e.dice[1]}`);
       return diceOverlay.play(e.dice, player(e.pid), '', settings.dice);
     };
+    // the camera only wanders off while somebody else is on turn and nothing here needs an answer
+    scene.cinema.attention = () => !$('modal').hidden || !!(state.vote || state.auction || state.trade);
+    scene.cinema.waiting = () => state.status === 'playing' && !pendingRender && state.turn?.playerId !== me &&
+      !(player(me)?.money < 0) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     applySettings();
+    if (old?.status === 'lobby') scene.cinema.intro(); // a fresh start, not coming back to a running game
     window.__scene = scene; // handy for debugging in the browser console
   }
   for (const e of events) {
     if (e.type === 'buy' && e.pid !== me) { /* shown in log */ }
-    if (e.type === 'trade') toast('Trade completed.');
-    if (e.type === 'restart') { winnerShown = false; closeModal(); toast('New game started!'); }
+    if (e.type === 'trade') toast(e.from === me || e.to === me || !e.from ? 'Trade completed.' : `🤝 ${player(e.from)?.name} and ${player(e.to)?.name} made a trade.`);
+    if (e.type === 'restart') { winnerShown = false; afterlife.reset(); closeModal(); scene.cinema.intro(); toast('New game started!'); }
     if (e.type === 'bankrupt') toast(`${player(e.pid)?.name} went bankrupt!`);
+    if (e.type === 'clock') { sfx.gavel(e.mark === 'last' ? 3 : 1); toast(e.mark === 'last' ? 'Last round! The richest wins.' : '5 minutes left!'); }
     if (e.type === 'jackpot') toast(`🅿️ ${player(e.pid)?.name} won the Free Parking jackpot: ${din(e.amount)}!`);
   }
   // Render parts that never wait for animations right away…
   turnDeadline = s.turnRemainingMs == null ? 0 : performance.now() + s.turnRemainingMs;
+  setClock(s.status === 'playing' ? s.clock : null);
   renderPlayers(); renderSide(); renderChat(); renderAuction(); renderVote(); renderTradeBanner(); maybeShowIncomingTrade();
   // …and the action bar + card popups once dice and tokens have finished moving.
   $('actions').style.visibility = 'hidden';
@@ -561,22 +595,30 @@ socket.on('state', ({ state: s, events }) => {
   });
 });
 
+socket.on('react', (r) => afterlife.show(r));
+afterlife = createAfterlife({ getState: () => state, getMe: () => me, isOn: () => settings.reactions, send, esc, ink, pieceImg, redraw: () => renderActions() });
+afterlife.place();
+
 // ---------- HUD rendering ----------
 function renderPlayers() {
   const host = state.hostId === me;
-  const jackpot = state.settings?.freeParking ? `<div class="pot">🅿️ Free Parking jackpot: <b>${din(state.pot)}</b></div>` : '';
+  const jackpot = state.settings?.freeParking ? `<div class="pot"><i class="pk" aria-hidden="true">P</i> Free Parking jackpot: <b>${din(state.pot)}</b></div>` : '';
   const mini = $('game').classList.contains('pl-mini');
+  // short window: two columns above the board instead of one beside it, so the board's corner stays in view
+  $('game').classList.toggle('pl-compact', !phoneLandscape() && window.innerHeight <= 860 && state.players.length >= (window.innerHeight <= 800 ? 3 : 5));
   const toggle = `<button class="pl-toggle" data-pltoggle title="${mini ? 'Show names' : 'Make smaller'}" aria-label="${mini ? 'Show names' : 'Make smaller'}">${mini ? '»' : '«'}</button>`;
-  $('players').innerHTML = toggle + jackpot + state.players.map((p) => {
+  $('players').innerHTML = toggle + clockHtml() + jackpot + state.players.map((p) => {
     const turn = state.turn?.playerId === p.id && state.status === 'playing';
     if (!moneyHeld || !shownMoney.has(p.id)) shownMoney.set(p.id, p.money);
     const shown = shownMoney.get(p.id);
-    const badges = [p.inJail ? '🔒 jail' : '', p.jailCards ? `🃏×${p.jailCards}` : '', p.connected || p.away ? '' : '📴'].filter(Boolean).join(' ');
+    const badges = [p.inJail ? `<span>${ic('lock')} jail</span>` : '', p.jailCards ? `<span title="Jail pass">${ic('card')}×${p.jailCards}</span>` : '', p.connected || p.away ? '' : `<span title="offline">${ic('offline')}</span>`].filter(Boolean).join(' ');
+    // a small mark on the piece says what the hidden name and badges would (shrunken panel, phones)
+    const mark = p.bankrupt ? '' : p.away ? ['bot', 'A computer plays for them until they come back'] : !p.connected ? ['offline', 'offline'] : p.inJail ? ['lock', 'jail'] : '';
     return `<div class="pl ${turn ? 'turn' : ''} ${p.bankrupt ? 'out' : ''}">
-      ${pieceImg(p)}
-      <span class="name">${esc(p.name)} ${p.id === me ? '<span class="you">(you)</span>' : ''}${p.away ? '<small class="hint" style="display:block;text-align:left;white-space:normal;line-height:1.15" title="A computer plays for them until they come back">🤖 playing for them</small>' : ''}</span>
+      <span class="pic" style="--pc:${p.color}">${pieceImg(p)}${mark ? `<span class="mark mark-${mark[0]}" role="img" title="${mark[1]}" aria-label="${mark[1]}">${ic(mark[0])}</span>` : ''}</span>
+      <span class="name">${esc(p.name)} ${p.id === me ? '<span class="you">(you)</span>' : ''}${p.away ? `<small class="hint pl-away" title="A computer plays for them until they come back">${ic('bot')} playing for them</small>` : ''}</span>
       <span class="badges">${badges}</span>
-      ${host && !p.connected && !p.bankrupt && p.id !== me ? `<button data-kick="${p.id}" title="Remove this offline player">✕</button>` : ''}
+      ${host && !p.connected && !p.bankrupt && p.id !== me ? `<button data-kick="${p.id}" title="Remove this offline player" aria-label="Remove this offline player">${ic('close')}</button>` : ''}
       <span class="money ${shown < 0 ? 'neg' : ''}" data-pid="${p.id}">${p.bankrupt ? '—' : din(shown)}</span>
     </div>`;
   }).join('');
@@ -608,20 +650,20 @@ $('players').addEventListener('click', async (e) => {
     if (phoneLandscape()) hud.miniLand = mini; else hud.mini = mini;
     saveHud(); applyHud(); return;
   }
-  const id = e.target.dataset?.kick;
+  const id = e.target.closest('[data-kick]')?.dataset.kick;
   if (id && await askConfirm(`Remove ${player(id)?.name}? Their properties go back to the bank.`, 'Remove')) send('kick', { target: id });
 });
 
 function timerText() {
   if (!turnDeadline) return '';
   const s = Math.max(0, Math.ceil((turnDeadline - performance.now()) / 1000));
-  return `<span class="timer-pill ${s <= 10 ? 'low' : ''}" id="turn-timer">⏱ ${s}s</span>`;
+  return `<span class="timer-pill ${s <= 10 ? 'low' : ''}" id="turn-timer">${ic('clock')} <span>${s}s</span></span>`;
 }
 setInterval(() => {
   const el = document.getElementById('turn-timer');
   if (!el || !turnDeadline) return;
   const s = Math.max(0, Math.ceil((turnDeadline - performance.now()) / 1000));
-  el.textContent = `⏱ ${s}s`;
+  el.lastElementChild.textContent = `${s}s`;
   el.classList.toggle('low', s <= 10);
 }, 250);
 
@@ -640,8 +682,8 @@ function renderActions() {
   const el = $('actions');
   const p = mePlayer();
   if (!p) { el.innerHTML = ''; return; }
-  if (state.status === 'ended') { el.innerHTML = '<div class="status">Game over.</div>'; return; }
-  if (p.bankrupt) { el.innerHTML = '<div class="status">You are bankrupt — you can keep watching.</div>'; return; }
+  if (state.status === 'ended') { el.innerHTML = `<div class="status">Game over.</div><button class="primary" data-act="results">${ic('sliders')} Results</button>`; return; }
+  if (p.bankrupt) { el.innerHTML = afterlife.panelHtml(p); return; }
   const cur = player(state.turn.playerId);
   const t = state.turn;
   let html = '';
@@ -680,7 +722,7 @@ function renderActions() {
         <div class="move-col fwd"><div class="move-head"><span class="hd-arr">➜</span> Forward</div>${fwd.map(([o, k]) => card(o, k)).join('')}</div>
         ${back.length ? `<div class="move-col back"><div class="move-head"><span class="hd-arr">➜</span> Backwards</div>${back.map(([o, k]) => card(o, k)).join('')}</div>` : ''}
       </div>` +
-      (law('shortMoveRent') && t.moveOptions.some((o) => o.single) ? '<div class="hint">⚖️ Short-move rent: one-die moves still pay rent on where the full roll would have landed.</div>' : '');
+      (law('shortMoveRent') && t.moveOptions.some((o) => o.single) ? `<div class="hint">${ic('scales')} Short-move rent: one-die moves still pay rent on where the full roll would have landed.</div>` : '');
     el.innerHTML = html; return;
   }
   if (t.phase === 'roll') {
@@ -756,6 +798,7 @@ $('actions').addEventListener('click', async (e) => {
   if (act === 'autoEndWait') { autoEnd.cancelled = true; renderActions(); return; }
   if (!act) return;
   if (act === 'laws') return openLaws();
+  if (act === 'results') return openEndScreen();
   if (act === 'move') return send('move', { option: Number(b.dataset.opt) });
   if (act === 'bankrupt' && !(await askConfirm('Declare bankruptcy? You will be out of the game.', 'Declare bankruptcy'))) return;
   b.disabled = true;
@@ -765,7 +808,7 @@ $('actions').addEventListener('click', async (e) => {
 
 function buildingsLabel(n) {
   if (!n) return '';
-  return n === 5 ? '🏨 hotel' : `${'🏠'.repeat(n)}`;
+  return n === 5 ? `<span class="bld hotel">${ic('hotel')} hotel</span>` : `<span class="bld" role="img" aria-label="${n} ${n > 1 ? 'houses' : 'house'}">${ic('home').repeat(n)}</span>`;
 }
 
 function renderSide() {
@@ -790,7 +833,7 @@ function renderSide() {
     const h = state.houses[i], m = state.mortgaged[i];
     const isProp = t.type === 'property';
     const full = isProp && GROUP_TILES[t.group].every((x) => state.owners[x] === me);
-    const kind = isProp ? (full ? 'full set ✓' : `${GROUP_TILES[t.group].filter((x) => state.owners[x] === me).length}/${GROUP_TILES[t.group].length} of set`) : t.type;
+    const kind = isProp ? (full ? `full set ${ic('check')}` : `${GROUP_TILES[t.group].filter((x) => state.owners[x] === me).length}/${GROUP_TILES[t.group].length} of set`) : t.type;
     return `<div class="prop">
       <div class="top" data-deed="${i}">
         <span class="chip" style="background:${color}"></span>
@@ -869,13 +912,13 @@ function showDeed(i) {
     <div class="deed">
       <div class="band" style="background:${band}"><small>${t.type === 'property' ? 'TITLE DEED' : t.type.toUpperCase()}</small><b>${esc(t.name)}</b></div>
       <table>
-        <tr><td>Price</td><td>${din(priceOf(i))}${priceOf(i) !== t.price ? ' <small class="hint">⚖️ by law</small>' : ''}</td></tr>
+        <tr><td>Price</td><td>${din(priceOf(i))}${priceOf(i) !== t.price ? ` <small class="hint">${ic('scales')} by law</small>` : ''}</td></tr>
         ${rows}
-        ${law('rentPct') !== 100 ? `<tr><td colspan="2" class="hint">⚖️ Rents are at ${law('rentPct')}% by law.</td></tr>` : ''}
+        ${law('rentPct') !== 100 ? `<tr><td colspan="2" class="hint">${ic('scales')} Rents are at ${law('rentPct')}% by law.</td></tr>` : ''}
         <tr class="sep"><td>Mortgage value</td><td>${din(mortgageValue(i))}</td></tr>
         <tr><td>Pay off mortgage</td><td>${din(unmortgageCost(i))}</td></tr>
       </table>
-      <div class="owner">${owner ? `Owner: <span style="color:${ink(owner.color)}">●</span> ${esc(owner.name)}${state.mortgaged[i] ? ' (mortgaged)' : ''}${state.houses[i] ? ` · ${buildingsLabel(state.houses[i])}` : ''}` : 'For sale at the bank'}</div>
+      <div class="owner">${owner ? `Owner: ${pdot(owner)} ${esc(owner.name)}${state.mortgaged[i] ? ' (mortgaged)' : ''}${state.houses[i] ? ` · ${buildingsLabel(state.houses[i])}` : ''}` : 'For sale at the bank'}</div>
     </div>
     <div class="modal-actions"><button id="deed-close">Close</button></div>`);
   $('deed-close').onclick = closeModal;
@@ -891,18 +934,13 @@ let voteDeadline = 0;
 // How a space looks on a move button: colour band, icon, and readable name colour
 function spaceLook(i) {
   const t = TILES[i];
-  if (t.type === 'property') { const c = GROUPS[t.group].color; return { band: c, icon: '', ink: ink(c) === '#8f8a80' ? '#5a5248' : shadeHex(c, -0.25) }; }
+  if (t.type === 'property') { const c = GROUPS[t.group].color; return { band: c, icon: '', ink: ink(c) }; }
   const map = {
-    station: ['#37474f', '🚆'], utility: ['#546e7a', t.icon || '⚡'], chance: ['#f39c12', '?'], chest: ['#1e88e5', '🧰'],
+    station: ['#37474f', '🚆'], utility: ['#546e7a', t.icon || '⚡'], chance: ['#b35a0c', '?'], chest: ['#1e88e5', '🧰'],
     tax: ['#6d4c41', '💰'], go: ['#c62828', '🏁'], jail: ['#e0a422', '🔒'], parking: ['#43a047', '🅿️'], gotojail: ['#283593', '🚓'],
   };
   const [band, icon] = map[t.type] || ['#888', '•'];
-  return { band, icon, ink: '#2b2118' };
-}
-function shadeHex(hex, amt) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = (v) => Math.max(0, Math.min(255, Math.round(v * (1 + amt))));
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+  return { band, icon, ink: 'inherit' };
 }
 // Rent someone would pay on a space, following the current laws (same rules as the game engine)
 function rentEstimate(i, dice) {
@@ -976,7 +1014,7 @@ function openLaws() {
       const cur = l.act ? undefined : law(l.key), changed = !l.act && cur !== start[l.key];
       const head = k === 0 || LAWS[k - 1].group !== l.group ? `<h3 class="law-group">${esc(l.group)}</h3>` : '';
       return `${head}<div class="set-row ${changed ? 'changed' : ''}"><div><div class="set-label">${esc(l.name)}${changed ? ' <span class="tag-pill host">amended</span>' : ''}</div><div class="hint" style="text-align:left">${esc(l.desc)}</div></div>
-        <div class="seg">${l.choices.map((v) => `<button data-law="${l.key}" data-val='${JSON.stringify(v)}' class="${cur === v ? 'on' : ''} ${l.act ? 'act' : ''}" ${can && cur !== v ? '' : 'disabled'}>${l.act ? '📜 ' : ''}${esc(lawText(l.key, v))}</button>`).join('')}</div>
+        <div class="seg">${l.choices.map((v) => `<button data-law="${l.key}" data-val='${JSON.stringify(v)}' class="${cur === v ? 'on' : ''} ${l.act ? 'act' : ''}" ${can && cur !== v ? '' : 'disabled'}>${l.act ? `${ic('scroll')} ` : ''}${esc(lawText(l.key, v))}</button>`).join('')}</div>
       </div>`;
     }).join('')}</div>
     <h3 class="set-section">Law book</h3>
@@ -1002,18 +1040,19 @@ function renderVote() {
   if (!v) { el.hidden = true; voteDeadline = 0; return; }
   voteDeadline = performance.now() + v.remainingMs;
   const l = LAW_BY_KEY[v.law], author = player(v.pid), meP = mePlayer();
-  const yes = Object.values(v.votes).filter(Boolean).length, no = Object.values(v.votes).filter((x) => !x).length;
-  const mine = v.votes[me];
-  const canVote = meP && !meP.bankrupt && mine === undefined;
+  const { yes, no } = v; // includes the people's vote
+  const mine = meP?.bankrupt ? v.people.votes[me] : v.votes[me];
+  const canVote = meP && mine === undefined;
   el.hidden = false;
-  el.innerHTML = `<div class="hint">⚖️ ${v.act ? 'ONE-TIME ACT PROPOSED' : 'NEW LAW PROPOSED'}</div>
-    <div class="vote-who"><span style="color:${ink(author?.color)}">●</span> ${esc(author?.name || '')} proposes:</div>
+  el.innerHTML = `<div class="hint">${ic('scales')} ${v.act ? 'ONE-TIME ACT PROPOSED' : 'NEW LAW PROPOSED'}</div>
+    <div class="vote-who">${pdot(author)} ${esc(author?.name || '')} proposes:</div>
     <h3>${esc(l.name)}</h3>
     <div class="vote-change">${v.act ? `<b>${esc(lawText(v.law, v.to))}</b>` : `<span class="old">${esc(lawText(v.law, v.from))}</span> → <b>${esc(lawText(v.law, v.to))}</b>`}</div>
     <div class="hint">${esc(l.desc)}</div>
     <div class="vote-tally"><span class="yes">Yes ${yes}</span> · <span class="no">No ${no}</span> · needs ${v.needed} of ${v.voters}</div>
+    ${afterlife.voteHtml(v)}
     <div class="timer"><div id="vote-bar"></div></div>
-    ${canVote ? '<div class="row"><button class="primary" data-vote="yes">👍 Yes</button><button data-vote="no">👎 No</button></div>'
+    ${canVote ? `<div class="row"><button class="primary" data-vote="yes">${ic('yes')} Vote yes</button><button data-vote="no">${ic('no')} Vote no</button></div>`
       : `<div class="hint">${mine === undefined ? 'Waiting for votes…' : `You voted ${mine ? 'yes' : 'no'}. Waiting for the others…`}</div>`}`;
 }
 $('vote').addEventListener('click', (e) => {
@@ -1022,7 +1061,7 @@ $('vote').addEventListener('click', (e) => {
 });
 setInterval(() => {
   const bar = document.getElementById('vote-bar');
-  if (bar && voteDeadline) bar.style.width = `${Math.max(0, (voteDeadline - performance.now()) / 300)}%`;
+  if (bar && voteDeadline) bar.style.width = `${Math.max(0, ((voteDeadline - performance.now()) / (state?.vote?.totalMs || 30000)) * 100)}%`;
 }, 200);
 
 // ---------- cards ----------
@@ -1060,19 +1099,20 @@ function renderAuction() {
     <div class="hint">AUCTION</div>
     <h3 data-deed="${a.tile}" style="cursor:pointer">${esc(t.name)} <small class="hint">(list price ${din(priceOf(a.tile))})</small></h3>
     <div class="bid">${din(a.bid)}</div>
-    <div>${leader ? `Highest bid: <span style="color:${ink(leader.color)}">●</span> ${esc(leader.name)}${leader.id === me ? ' (you)' : ''}` : 'No bids yet'}</div>
+    <div>${leader ? `Highest bid: ${pdot(leader)} ${esc(leader.name)}${leader.id === me ? ' (you)' : ''}` : 'No bids yet'}</div>
     <div class="timer"><div id="auction-bar"></div></div>
     <div id="auction-call" class="auction-call" aria-live="polite"></div>
     ${canBid ? `<div class="row">${quick.map((v) => `<button data-bid="${v}">${v}</button>`).join('')}</div>
     <div class="row"><input id="bid-in" type="number" min="${a.bid + 1}" max="${p.money}" placeholder="Your bid" style="width:120px" />
-      <button class="primary" id="bid-go">Bid</button></div>
-    <div class="hint">You have ${din(p.money)}. The auction ends a few seconds after the last bid.</div>` : ''}`;
+      <button class="primary" id="bid-go">Bid</button>${leader?.id !== me && !a.out?.includes(me) ? '<button id="bid-pass" title="Finish sooner: the auction doesn\'t wait for you">I\'m out</button>' : ''}</div>
+    <div class="hint">${a.out?.includes(me) ? 'You are out. You can still bid if you change your mind.' : `You have ${din(p.money)}. The auction ends a few seconds after the last bid.`}</div>` : ''}`;
 }
 $('auction').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (e.target.closest('[data-deed]')) return showDeed(Number(e.target.closest('[data-deed]').dataset.deed));
   if (!b) return;
   if (b.dataset.bid) send('bid', { amount: Number(b.dataset.bid) });
+  if (b.id === 'bid-pass') send('passBid');
   if (b.id === 'bid-go') {
     const v = Math.floor(Number($('bid-in').value));
     if (v > 0) send('bid', { amount: v });
@@ -1083,7 +1123,7 @@ setInterval(() => {
   const bar = $('auction-bar');
   if (!bar || !state?.auction) return;
   const left = Math.max(0, auctionDeadline - performance.now());
-  bar.style.width = `${Math.min(100, (left / 15000) * 100)}%`;
+  bar.style.width = `${Math.min(100, (left / (state.auction.totalMs || 15000)) * 100)}%`;
   // the last three seconds: "going once… going twice… last call!" with a tick each second
   const secs = Math.ceil(left / 1000), call = $('auction-call');
   if (state.auction.bidderId && secs >= 1 && secs <= 3 && secs !== lastCall) {
@@ -1174,17 +1214,33 @@ function maybeShowIncomingTrade() {
 }
 
 // ---------- end of game ----------
+const endHelpers = () => ({
+  din, esc, ink, pieceImg, pieceUrl: (p) => tokenPreview(p.token, p.color), me,
+  canRestart: state.hostId === me, hostName: player(state.hostId)?.name || '',
+});
 function showWinner() {
-  if (winnerShown) return;
+  if (winnerShown) { // already seen: only the buttons can change (hosting may have passed on)
+    const foot = $('eg-foot'), html = endFootHtml(endHelpers());
+    if (foot && foot.dataset.host !== String(state.hostId)) { foot.dataset.host = state.hostId; foot.innerHTML = html; }
+    return;
+  }
   winnerShown = true;
   $('cardpop').hidden = true;
   const w = player(state.winnerId);
   if (w) scene?.celebrateWinner(w.color);
-  openModal(`<div class="winner"><div class="trophy">🏆</div>
-    <h2>${w ? `${esc(w.name)} is the GAZDA!` : 'Game over'}</h2>
-    <p class="hint">${w?.id === me ? 'Congratulations — you own the town.' : 'Better luck next time.'}</p>
-    <div class="modal-actions" style="justify-content:center"><button class="primary" id="new-game">New game</button></div></div>`);
-  $('new-game').onclick = () => { clearSession(); if (DEMO) location.reload(); else location.href = '/'; };
+  openEndScreen();
+}
+function openEndScreen() {
+  openModal(endScreenHtml(state, endHelpers(), afterlife.winnerHtml()));
+  $('eg-foot').dataset.host = state.hostId;
+  $('modal-body').scrollTop = 0;
+  drawWealthChart($('eg-chart'), state, endHelpers());
+  $('eg-foot').onclick = (e) => {
+    const act = e.target.closest('[data-eg]')?.dataset.eg;
+    if (act === 'board') closeModal();
+    if (act === 'again') send('restart'); // same players, pieces and options
+    if (act === 'home') { clearSession(); if (DEMO) location.reload(); else location.href = '/'; }
+  };
 }
 
 // ---------- menu ----------
@@ -1202,6 +1258,7 @@ function openMenu() {
       ${tile('m-settings', 'sliders', 'Settings', 'Sound, camera, graphics')}
       ${tile('m-help', 'book', 'How to play', 'All the rules')}
       ${tile('m-restart', 'restart', 'Restart', host ? 'Start a fresh game' : `Only ${esc(hostName)} can`, host ? '' : 'off')}
+      ${host && state.status === 'playing' ? tile('m-end', 'skip', 'End game now', 'The richest player wins') : ''}
       ${tile('m-leave', 'door', 'Leave game', 'Back to the home page', 'danger')}
     </div>`);
   if (!host) $('m-restart').disabled = true;
@@ -1211,7 +1268,10 @@ function openMenu() {
   if ($('m-laws')) $('m-laws').onclick = openLaws;
   $('m-help').onclick = openHelp;
   $('m-restart').onclick = async () => {
-    if (await askConfirm('Restart the game? Everyone goes back to START with 1500 din and all properties return to the bank.', 'Restart')) send('restart');
+    if (await askConfirm(`Restart the game? Everyone goes back to START with ${state.settings.startMoney} din and all properties return to the bank.`, 'Restart')) send('restart');
+  };
+  if ($('m-end')) $('m-end').onclick = async () => {
+    if (await askConfirm('End the game now for everyone? The richest player wins and you see the final results.', 'End game')) send('endGame');
   };
   $('m-leave').onclick = async () => {
     const p = mePlayer();
@@ -1231,7 +1291,10 @@ const SETTING_ROWS = [
   ['quality', 'Graphics', [['high', 'High'], ['balanced', 'Balanced'], ['low', 'Low']], 'Lower it if the game feels slow'],
   ['follow', 'Follow camera', [[true, 'On'], [false, 'Off']], 'Zoom in on a moving piece, then return to your view'],
   ['autoCam', 'Camera auto-return', [[true, 'On'], [false, 'Off']], 'After you move the camera, it glides back to the board view 5 seconds later'],
+  ['cinema', 'Cinematic camera', [[true, 'On'], [false, 'Off']], 'A sweep around the table at the start, and quiet shots of the scenery while others play'],
+  ['daylight', 'Day to night', [[true, 'On'], [false, 'Off']], 'In daytime scenes the sun slowly sets as the game goes on'],
   ['life', 'City life', [[true, 'On'], [false, 'Off']], 'Cars, birds, boats, plus a blimp, planes and fireworks now and then'],
+  ['reactions', 'Reactions', [[true, 'On'], [false, 'Off']], 'Emoji from the other players that float over the board'],
   ['autoEnd', 'Auto end turn', [[true, 'On'], [false, 'Off']], 'When your move is done, the turn passes after 3 seconds (tap Wait to build or trade first)'],
 ];
 // Game rules the host can still change during a match
@@ -1293,53 +1356,64 @@ function openHelp() {
   const on = (k) => law(k);
   const sec = (title, body, open = false) => `<details class="help-sec" ${open ? 'open' : ''}><summary>${title}</summary><div>${body}</div></details>`;
   openModal(`<div class="help-wrap"><h2>How to play</h2>
-    <p class="hint" style="text-align:left">Become the <b>GAZDA</b> — the last player who isn't bankrupt. Tap a section to open it.${nomic ? ' Numbers below follow the current laws of this game.' : ''}</p>
-    ${sec('🎯 The goal and a turn', `<ol>
+    <p class="hint" style="text-align:left">Become the <b>GAZDA</b> — the last player who isn't bankrupt${state?.settings?.gameLength ? ', or the richest one when time runs out' : ''}. Tap a section to open it.${nomic ? ' Numbers below follow the current laws of this game.' : ''}</p>
+    ${sec(`${ic('goal')} The goal and a turn`, `<ol>
       <li>Everyone starts with <b>${din(state?.settings?.startMoney ?? 1500)}</b>. Players take turns in the order shown top left.</li>
       <li>On your turn press <b>${ic('dice')} Roll dice</b>. Your piece walks clockwise from START by the total of both dice${on('moveBackward') || on('singleDie') ? ' — or, under the current laws, you choose how to move (see Nomicopoly)' : ''}.</li>
       <li>Whatever space you land on takes effect: buy it, pay rent, draw a card, pay a tax…</li>
       <li>When everything is settled, press <b>End turn ${ic('next')}</b>. Before that you can build, mortgage or trade.</li>
       <li><b>Doubles</b> (both dice the same)${on('doublesAgain') ? ' let you roll again after your move' : ' give no extra roll under the current law'}${on('tripleJail') ? '. Three doubles in a row send you straight to jail' : ''}.</li>
       <li>Every time you pass START you collect <b>${din(on('goSalary'))}</b>${on('doubleGo') ? ', and landing exactly on START pays double' : ''}.</li></ol>`, true)}
-    ${sec('🏠 Buying property', `<ul>
+    ${sec(`${ic('home')} Buying property`, `<ul>
       <li>Land on a street, station or utility nobody owns and you may <b>buy</b> it at the price on the board${on('propertyPct') !== 100 ? ` (prices are at ${on('propertyPct')}% by law)` : ''}.</li>
       <li>${on('auctions') ? 'If you don\'t buy it, it goes to <b>auction</b>: everyone (you too) can bid, and the auction ends a few seconds after the last bid. The highest bidder pays and gets it.' : 'If you don\'t buy it, you <b>Pass</b> and it stays with the bank (auctions are off).'}</li>
       <li>Owning every street of one colour is a <b>full set</b>: rent on those streets doubles, and you can start building.</li></ul>`)}
-    ${sec('💰 Rent', `<ul>
+    ${sec(`${ic('coins')} Rent`, `<ul>
       <li>Land on someone else's property and you pay them rent. Mortgaged property charges no rent.</li>
       <li><b>Streets:</b> the base rent, doubled with a full set, and much higher with houses or a hotel. Tap any space on the board to see its title deed with every rent.</li>
       <li><b>Stations:</b> ${on('stationFlat') ? 'a flat 25 din (Affordable Transportation Act)' : '25, 50, 100 or 200 din depending on how many stations the owner has'}.</li>
       <li><b>Utilities:</b> 4 × the dice total, or 10 × if the owner has both.</li>
-      ${on('rentPct') !== 100 ? `<li>⚖️ All rents are at <b>${on('rentPct')}%</b> by law.</li>` : ''}${on('rentCap') ? `<li>⚖️ Rent control: no rent above <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>⚖️ Robin Hood rent: ${on('robinHood')}% of each rent goes to the poorest other player.</li>` : ''}</ul>`)}
-    ${sec('🏗️ Houses, hotels and mortgages', `<ul>
+      ${on('rentPct') !== 100 ? `<li>${ic('scales')} All rents are at <b>${on('rentPct')}%</b> by law.</li>` : ''}${on('rentCap') ? `<li>${ic('scales')} Rent control: no rent above <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>${ic('scales')} Robin Hood rent: ${on('robinHood')}% of each rent goes to the poorest other player.</li>` : ''}</ul>`)}
+    ${sec(`${ic('crane')} Houses, hotels and mortgages`, `<ul>
       <li>Open <b>${ic('deed')} → My properties</b> to build. ${on('buildWithoutSet') ? 'Under the Small Business Act you can build without a full set.' : 'You need the full colour set.'}</li>
       <li>Build <b>evenly</b>: a street can't get a second house before the others in the set have one. After 4 houses the 5th building is a <b>hotel</b>.</li>
       <li>The bank has only 32 houses and 12 hotels — when they run out, nobody can build.</li>
       <li>Selling a building gives back half its price.</li>
       <li><b>Mortgage</b> a property (with no buildings in its set) to borrow half its price from the bank. It charges no rent until you pay the mortgage off, plus 10%.</li></ul>`)}
-    ${sec('🃏 Cards, taxes and corners', `<ul>
-      <li><b>Šansa</b> and <b>Opštinska kasa</b>: draw a card — money, a move, repairs, or a "get out of jail free" card you can keep.${on('cardPct') !== 100 ? ` Card money is at ${on('cardPct')}% by law.` : ''}</li>
+    ${sec(`${ic('card')} Cards, taxes and corners`, `<ul>
+      <li><b>Šansa</b> and <b>Opštinska kasa</b>: draw a card — money, a move, repairs, or a jail pass you can keep.${on('cardPct') !== 100 ? ` Card money is at ${on('cardPct')}% by law.` : ''}</li>
       <li><b>Taxes</b>: pay the amount on the space${on('taxPct') !== 100 ? ` (taxes are at ${on('taxPct')}% by law)` : ''}.</li>
       <li><b>Parking</b>: ${on('freeParking') ? 'Free Parking jackpot is on — taxes, fines and bail collect in a pot, and whoever lands here wins it' : 'nothing happens — just relax'}${on('tourism') ? `, plus a tourism grant of ${din(on('tourism'))}` : ''}.</li>
       <li><b>Idi u zatvor</b> (Go to jail) sends you straight to jail without passing START.</li></ul>`)}
-    ${sec('🔒 Jail', on('jailOpen') ? `<ul>
+    ${sec(`${ic('lock')} Jail`, on('jailOpen') ? `<ul>
       <li>In jail you can still collect rent${on('landlordJail') ? '' : ' — except that by current law, owners in jail collect nothing'}, build and trade.</li>
-      <li>To get out: roll doubles, pay <b>${din(on('bail'))}</b> bail before rolling, or use a "get out of jail free" card.</li>
+      <li>To get out: roll doubles, pay <b>${din(on('bail'))}</b> bail before rolling, or use a jail pass.</li>
       <li>After <b>${on('jailTurns')}</b> failed tr${on('jailTurns') === 1 ? 'y' : 'ies'} you pay the bail and move.</li>
-      <li>Landing on "Just visiting" is harmless${on('visitFee') ? ` — except for a ${din(on('visitFee'))} visiting fee by law` : ''}.</li></ul>` : '<p>⚖️ Prisons are abolished by law: nobody can be sent to jail.</p>')}
-    ${sec('🤝 Trading', `<ul>
+      <li>Landing on "Just visiting" is harmless${on('visitFee') ? ` — except for a ${din(on('visitFee'))} visiting fee by law` : ''}.</li></ul>` : `<p>${ic('scales')} Prisons are abolished by law: nobody can be sent to jail.</p>`)}
+    ${sec(`${ic('trade')} Trading`, `<ul>
       <li>Press <b>${ic('trade')} Trade</b>, pick a player, and choose properties and money on both sides. They can accept or decline.</li>
       <li>Properties with buildings in their colour set can't be traded until the buildings are sold.</li></ul>`)}
-    ${sec('💸 Debt and bankruptcy', `<ul>
+    ${sec(`${ic('debt')} Debt and bankruptcy`, `<ul>
       <li>Payments always go through, so your money can go below zero. While you're in debt you can't roll: sell buildings or mortgage property to get back above zero.</li>
       <li>If you can't, <b>declare bankruptcy</b>. If you owed a player, they get everything you own; if you owed the bank, your properties go back to the bank.</li>
       <li>The last player left is the <b>GAZDA</b>.</li></ul>`)}
-    ${sec('⚖️ Nomicopoly', `<ul>
+    ${sec(`${ic('clock')} Game length`, `<ul>
+      <li>${state?.settings?.gameLength ? `This game lasts <b>${state.settings.gameLength} minutes</b>.` : 'This game has no time limit. In the lobby the host can set <b>Game length</b> to 30, 60 or 90 minutes.'} The time left is shown above the players' money, with a warning at 5 minutes. The clock stops while nobody is connected.</li>
+      <li>When time is up you'll see <b>Last round!</b> The round is played to its end, so everyone has had the same number of turns. Then the <b>richest player wins</b>.</li>
+      <li><b>Net worth</b> = your cash (a debt counts against you) + the printed price of your properties (half if mortgaged) + what your houses and hotels cost to build (a hotel counts as 5 houses).</li>
+      <li>If two players are worth the same, the one with more cash wins, then the one with more properties, then the one earlier in turn order.</li>
+      <li>The host can also stop at any moment: <b>Menu → End game now</b>. The richest player wins. If only computer players are left, the game ends by itself the same way.</li>
+      <li>Every game ends with the final ranking, a chart of everyone's wealth and awards. The host can press <b>Play again</b> to restart with the same players and options.</li></ul>`)}
+    ${sec(`${ic('medal')} Out, but not gone`, `<ul>
+      <li>If you go bankrupt you can stay and watch, and <b>back one player</b> as the winner. You choose once, everybody sees it in the log, and there's no money in it: only bragging rights when the game ends.</li>
+      <li>In Nomicopoly, everyone who is out votes together. They are <b>the people</b>, and they count as one extra vote: whatever most of them chose. A tie, or no votes, adds nothing. When every other player has voted, the people have up to ${tempo(state?.settings?.speed).people / 1000} seconds left.</li>
+      <li>Anyone can send a <b>quick reaction</b> with the 😀 button. It floats over the board for everybody. You can hide reactions in Settings.</li></ul>`)}
+    ${sec(`${ic('scales')} Nomicopoly`, `<ul>
       <li>${nomic ? 'This game is in <b>Nomicopoly</b> mode.' : 'Turn on <b>Nomicopoly</b> in the lobby\'s Match options to play with it.'} On your turn you may propose one change to the laws (<b>${ic('scales')} Propose a law</b>), or a one-time act like the Liquidity Act.</li>
-      <li>Everyone votes Yes or No within 30 seconds; not voting counts as No. It passes with ${esc(lawText('votesNeeded', on('votesNeeded')).toLowerCase())} voting yes, and the proposer earns ${din(on('lawBonus'))}.</li>
+      <li>Everyone still playing votes Yes or No within ${tempo(state?.settings?.speed).vote / 1000} seconds; not voting counts as No. It passes with ${esc(lawText('votesNeeded', on('votesNeeded')).toLowerCase())} voting yes, and the proposer earns ${din(on('lawBonus'))}.</li>
       <li>Laws cover money (START salary, basic income, wealth tax…), property (prices, rent, Robin Hood rent, rent control…), movement (move backwards, move one die, casus belli, THE MILITARY…), jail and dice, and even how many votes a law needs.</li>
       <li>See every law, its current value and the law book in <b>${ic('scales')} Laws</b>.</li></ul>`)}
-    ${sec('🎥 Controls', `<ul>
+    ${sec(`${ic('camera')} Controls`, `<ul>
       <li><b>Drag</b> to turn the board, <b>scroll or pinch</b> to zoom, right-drag to pan. ${settings.autoCam ? 'After 5 seconds the camera glides back to the board view.' : ''} <b>${ic('camera')} View</b> resets it at once.</li>
       <li><b>Tap any space</b> to see its title deed. <b>Esc</b> opens the menu.</li>
       <li>${ic('sound')} sound effects, ${ic('music')} music, and everything else in <b>${ic('menu')} Menu → Settings</b>.</li></ul>`)}
@@ -1355,53 +1429,64 @@ function openHelpSr() {
   const votes = { majority: 'više od polovine igrača', twothirds: 'dve trećine igrača', unanimous: 'svi igrači' }[on('votesNeeded')] || 'većina';
   const sec = (title, body, open = false) => `<details class="help-sec" ${open ? 'open' : ''}><summary>${title}</summary><div>${body}</div></details>`;
   openModal(`<div class="help-wrap" data-sr><h2>Kako se igra</h2>
-    <p class="hint" style="text-align:left">Postani <b>GAZDA</b> — poslednji igrač koji nije bankrotirao. Dodirni deo da ga otvoriš.${nomic ? ' Brojevi ispod prate trenutne zakone ove igre.' : ''}</p>
-    ${sec('🎯 Cilj i potez', `<ol>
+    <p class="hint" style="text-align:left">Postani <b>GAZDA</b> — poslednji igrač koji nije bankrotirao${state?.settings?.gameLength ? ' ili najbogatiji kad istekne vreme' : ''}. Dodirni deo da ga otvoriš.${nomic ? ' Brojevi ispod prate trenutne zakone ove igre.' : ''}</p>
+    ${sec(`${ic('goal')} Cilj i potez`, `<ol>
       <li>Svi počinju sa <b>${din(state?.settings?.startMoney ?? 1500)}</b>. Igrači igraju redom kojim su prikazani gore levo.</li>
       <li>Na svom potezu pritisni <b>${ic('dice')} Baci kocke</b>. Tvoja figura ide u smeru kazaljke na satu od STARTA za zbir obe kocke${on('moveBackward') || on('singleDie') ? ' — ili, po trenutnim zakonima, sam biraš kako se krećeš (vidi Nomicopoly)' : ''}.</li>
       <li>Polje na koje staneš deluje odmah: kupi ga, plati kiriju, izvuci kartu, plati porez…</li>
       <li>Kad je sve rešeno, pritisni <b>Završi potez ${ic('next')}</b>. Pre toga možeš da gradiš, staviš imanje pod hipoteku ili trguješ.</li>
       <li><b>Duple</b> (iste obe kocke)${on('doublesAgain') ? ' ti daju još jedno bacanje posle poteza' : ' po trenutnom zakonu ne daju dodatno bacanje'}${on('tripleJail') ? '. Tri duple zaredom te šalju pravo u zatvor' : ''}.</li>
       <li>Svaki put kad prođeš START dobijaš <b>${din(on('goSalary'))}</b>${on('doubleGo') ? ', a kad staneš tačno na START, dobijaš duplo' : ''}.</li></ol>`, true)}
-    ${sec('🏠 Kupovina imanja', `<ul>
+    ${sec(`${ic('home')} Kupovina imanja`, `<ul>
       <li>Kad staneš na ulicu, stanicu ili preduzeće bez vlasnika, možeš da ga <b>kupiš</b> po ceni sa table${on('propertyPct') !== 100 ? ` (cene su na ${on('propertyPct')}% po zakonu)` : ''}.</li>
       <li>${on('auctions') ? 'Ako ga ne kupiš, ide na <b>aukciju</b>: svi (i ti) mogu da licitiraju, a aukcija se završava nekoliko sekundi posle poslednje ponude. Ko ponudi najviše, plaća i dobija imanje.' : 'Ako ga ne kupiš, pritisni <b>Preskoči</b> i ono ostaje banci (aukcije su isključene).'}</li>
       <li>Kad imaš sve ulice jedne boje, imaš <b>ceo komplet</b>: kirija na tim ulicama je duplo veća i možeš da gradiš.</li></ul>`)}
-    ${sec('💰 Kirija', `<ul>
+    ${sec(`${ic('coins')} Kirija`, `<ul>
       <li>Kad staneš na tuđe imanje, plaćaš vlasniku kiriju. Imanje pod hipotekom ne naplaćuje kiriju.</li>
       <li><b>Ulice:</b> osnovna kirija, duplo sa celim kompletom i mnogo više sa kućama ili hotelom. Dodirni bilo koje polje na tabli da vidiš vlasnički list sa svim kirijama.</li>
       <li><b>Stanice:</b> ${on('stationFlat') ? 'fiksnih 25 din (Zakon o pristupačnom prevozu)' : '25, 50, 100 ili 200 din, zavisno od toga koliko stanica vlasnik ima'}.</li>
       <li><b>Preduzeća:</b> 4 × zbir kocki, ili 10 × ako vlasnik ima oba.</li>
-      ${on('rentPct') !== 100 ? `<li>⚖️ Sve kirije su na <b>${on('rentPct')}%</b> po zakonu.</li>` : ''}${on('rentCap') ? `<li>⚖️ Kontrola kirija: nijedna kirija nije veća od <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>⚖️ Robin Hud kirija: ${on('robinHood')}% svake kirije ide najsiromašnijem drugom igraču.</li>` : ''}</ul>`)}
-    ${sec('🏗️ Kuće, hoteli i hipoteke', `<ul>
+      ${on('rentPct') !== 100 ? `<li>${ic('scales')} Sve kirije su na <b>${on('rentPct')}%</b> po zakonu.</li>` : ''}${on('rentCap') ? `<li>${ic('scales')} Kontrola kirija: nijedna kirija nije veća od <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>${ic('scales')} Robin Hud kirija: ${on('robinHood')}% svake kirije ide najsiromašnijem drugom igraču.</li>` : ''}</ul>`)}
+    ${sec(`${ic('crane')} Kuće, hoteli i hipoteke`, `<ul>
       <li>Otvori <b>${ic('deed')} → Moja imanja</b> da gradiš. ${on('buildWithoutSet') ? 'Po Zakonu o podsticaju malog biznisa možeš da gradiš i bez celog kompleta.' : 'Potreban ti je ceo komplet boje.'}</li>
       <li>Gradi <b>ravnomerno</b>: ulica ne može da dobije drugu kuću pre nego što je ostale u kompletu imaju. Posle 4 kuće, peta zgrada je <b>hotel</b>.</li>
       <li>Banka ima samo 32 kuće i 12 hotela — kad ih nestane, niko ne može da gradi.</li>
       <li>Prodaja zgrade vraća pola njene cene.</li>
       <li>Stavi imanje (bez zgrada u kompletu) <b>pod hipoteku</b> da od banke pozajmiš pola njegove cene. Ne naplaćuje kiriju dok ne otplatiš hipoteku, uz 10% kamate.</li></ul>`)}
-    ${sec('🃏 Karte, porezi i ugaona polja', `<ul>
-      <li><b>Šansa</b> i <b>Opštinska kasa</b>: izvuci kartu — novac, pomeranje, popravke ili kartu „Izlazak iz zatvora“ koju možeš da čuvaš.${on('cardPct') !== 100 ? ` Novac sa karata je ${on('cardPct')}% po zakonu.` : ''}</li>
+    ${sec(`${ic('card')} Karte, porezi i ugaona polja`, `<ul>
+      <li><b>Šansa</b> i <b>Opštinska kasa</b>: izvuci kartu — novac, pomeranje, popravke ili propusnicu za izlazak iz zatvora koju možeš da čuvaš.${on('cardPct') !== 100 ? ` Novac sa karata je ${on('cardPct')}% po zakonu.` : ''}</li>
       <li><b>Porezi</b>: plati iznos sa polja${on('taxPct') !== 100 ? ` (porezi su ${on('taxPct')}% po zakonu)` : ''}.</li>
       <li><b>Parking</b>: ${on('freeParking') ? 'džekpot besplatnog parkinga je uključen — porezi, kazne i kaucije se skupljaju u kasu, a ko stane ovde, osvaja je' : 'ništa se ne dešava — samo se opusti'}${on('tourism') ? `, uz turističku subvenciju od ${din(on('tourism'))}` : ''}.</li>
       <li><b>Idi u zatvor</b> te šalje pravo u zatvor, bez prolaska kroz START.</li></ul>`)}
-    ${sec('🔒 Zatvor', on('jailOpen') ? `<ul>
+    ${sec(`${ic('lock')} Zatvor`, on('jailOpen') ? `<ul>
       <li>U zatvoru i dalje možeš da naplaćuješ kiriju${on('landlordJail') ? '' : ' — osim što po trenutnom zakonu vlasnici u zatvoru ne naplaćuju ništa'}, da gradiš i trguješ.</li>
-      <li>Da izađeš: baci duple, plati kauciju od <b>${din(on('bail'))}</b> pre bacanja ili iskoristi kartu „Izlazak iz zatvora“.</li>
+      <li>Da izađeš: baci duple, plati kauciju od <b>${din(on('bail'))}</b> pre bacanja ili iskoristi propusnicu.</li>
       <li>Posle <b>${on('jailTurns')}</b> ${on('jailTurns') === 1 ? 'neuspešnog pokušaja' : 'neuspešna pokušaja'} plaćaš kauciju i ideš dalje.</li>
-      <li>Polje „Samo u poseti“ je bezopasno${on('visitFee') ? ` — osim takse za posetu od ${din(on('visitFee'))} po zakonu` : ''}.</li></ul>` : '<p>⚖️ Zatvori su ukinuti zakonom: niko ne može da bude poslat u zatvor.</p>')}
-    ${sec('🤝 Trgovina', `<ul>
+      <li>Polje „Samo u poseti“ je bezopasno${on('visitFee') ? ` — osim takse za posetu od ${din(on('visitFee'))} po zakonu` : ''}.</li></ul>` : `<p>${ic('scales')} Zatvori su ukinuti zakonom: niko ne može da bude poslat u zatvor.</p>`)}
+    ${sec(`${ic('trade')} Trgovina`, `<ul>
       <li>Pritisni <b>${ic('trade')} Razmena</b>, izaberi igrača i odaberi imanja i novac sa obe strane. Igrač može da prihvati ili odbije.</li>
       <li>Imanja sa zgradama u kompletu ne mogu se menjati dok se zgrade ne prodaju.</li></ul>`)}
-    ${sec('💸 Dug i bankrot', `<ul>
+    ${sec(`${ic('debt')} Dug i bankrot`, `<ul>
       <li>Plaćanja uvek prolaze, pa novac može da ode ispod nule. Dok si u dugu, ne možeš da bacaš: prodaj zgrade ili stavi imanje pod hipoteku da se vratiš iznad nule.</li>
       <li>Ako ne možeš, <b>proglasi bankrot</b>. Ako si dugovao igraču, on dobija sve što imaš; ako si dugovao banci, imanja se vraćaju banci.</li>
       <li>Poslednji preostali igrač je <b>GAZDA</b>.</li></ul>`)}
-    ${sec('⚖️ Nomicopoly', `<ul>
+    ${sec(`${ic('clock')} Trajanje partije`, `<ul>
+      <li>${state?.settings?.gameLength ? `Ova partija traje <b>${state.settings.gameLength} minuta</b>.` : 'Ova partija nema vremensko ograničenje. Domaćin pre početka može da podesi <b>Trajanje partije</b> na 30, 60 ili 90 minuta.'} Preostalo vreme piše iznad novca igrača, a upozorenje stiže 5 minuta pre kraja. Sat stoji dok niko nije povezan.</li>
+      <li>Kad vreme istekne, piše <b>Poslednja runda!</b> Runda se odigra do kraja, pa svi imaju isti broj poteza. Onda <b>pobeđuje najbogatiji igrač</b>.</li>
+      <li><b>Ukupna vrednost</b> = tvoj novac (dug se oduzima) + cena tvojih imanja sa table (pola ako su pod hipotekom) + koliko je koštala gradnja kuća i hotela (hotel se računa kao 5 kuća).</li>
+      <li>Ako dva igrača vrede isto, pobeđuje onaj sa više novca, zatim onaj sa više imanja, pa onaj koji ranije igra.</li>
+      <li>Domaćin može i da prekine u svakom trenutku: <b>Meni → Završi igru</b>. Pobeđuje najbogatiji igrač. Ako ostanu samo kompjuteri, igra se sama završava na isti način.</li>
+      <li>Svaka partija se završava konačnim poretkom, grafikonom bogatstva i nagradama. Domaćin može da pritisne <b>Igraj ponovo</b> za novu partiju sa istim igračima i podešavanjima.</li></ul>`)}
+    ${sec(`${ic('medal')} Ispao si, ali nisi otišao`, `<ul>
+      <li>Posle bankrota možeš da ostaneš i gledaš, i da <b>navijaš za jednog igrača</b>. Biraš samo jednom, svi to vide u dnevniku, a para nema: samo pravo da se hvališ na kraju igre.</li>
+      <li>U Nomicopoly režimu svi koji su ispali glasaju zajedno. Oni su <b>narod</b> i vrede kao jedan dodatni glas: onako kako je odlučila većina. Ako je nerešeno ili niko ne glasa, ne dodaje se ništa. Kad svi ostali glasaju, narod ima još najviše ${tempo(state?.settings?.speed).people / 1000} sekundi.</li>
+      <li>Svako može da pošalje <b>brzu reakciju</b> dugmetom 😀. Ona prolebdi iznad table i svi je vide. Reakcije možeš da sakriješ u Podešavanjima.</li></ul>`)}
+    ${sec(`${ic('scales')} Nomicopoly`, `<ul>
       <li>${nomic ? 'Ova igra je u režimu <b>Nomicopoly</b>.' : 'Uključi <b>Nomicopoly</b> u podešavanjima partije pre početka igre.'} Na svom potezu možeš predložiti jednu promenu zakona (<b>${ic('scales')} Predloži zakon</b>) ili jednokratni akt, kao što je Zakon o likvidnosti.</li>
-      <li>Svi glasaju Za ili Protiv u roku od 30 sekundi; ko ne glasa, glasao je protiv. Predlog prolazi kad za glasa ${votes}, a predlagač dobija ${din(on('lawBonus'))}.</li>
+      <li>Svi glasaju Za ili Protiv u roku od ${tempo(state?.settings?.speed).vote / 1000} sekundi; ko ne glasa, glasao je protiv. Predlog prolazi kad za glasa ${votes}, a predlagač dobija ${din(on('lawBonus'))}.</li>
       <li>Zakoni pokrivaju novac (plata na STARTU, osnovni prihod, porez na bogatstvo…), imanja (cene, kirije, Robin Hud kirija, kontrola kirija…), kretanje (unazad, jednom kockom, casus belli, VOJSKA…), zatvor i kocke, pa čak i koliko glasova zakon treba.</li>
       <li>Sve zakone, njihove trenutne vrednosti i knjigu zakona vidiš u <b>${ic('scales')} Zakoni</b>.</li></ul>`)}
-    ${sec('🎥 Kontrole', `<ul>
+    ${sec(`${ic('camera')} Kontrole`, `<ul>
       <li><b>Prevuci</b> da okreneš tablu, <b>skroluj ili raširi prste</b> da zumiraš, desnim klikom prevuci da pomeriš pogled. ${settings.autoCam ? 'Posle 5 sekundi kamera se sama vrati na pogled na tablu.' : ''} <b>${ic('camera')} Pogled</b> je odmah vraća.</li>
       <li><b>Dodirni bilo koje polje</b> da vidiš njegov vlasnički list. <b>Esc</b> otvara meni.</li>
       <li>${ic('sound')} zvučni efekti, ${ic('music')} muzika, jezik i sve ostalo su u <b>${ic('menu')} Meni → Podešavanja</b>.</li></ul>`)}

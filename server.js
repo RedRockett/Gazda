@@ -7,7 +7,7 @@ import { randomInt, createHash } from 'crypto';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { Game } from './game/engine.js';
-import { botStep } from './game/bots.js';
+import { botTick } from './game/bots.js';
 import { serveGameFiles } from './server-static.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -39,6 +39,7 @@ function createRoom() {
     io.to(code).emit('state', { state, events });
     if (state.status !== lastStatus) { lastStatus = state.status; roomPresenceChanged(game); }
   }, { awayMs: Number(process.env.AWAY_MS) || undefined });
+  game.onReact = (r) => io.to(code).emit('react', r);
   rooms.set(code, game);
   return game;
 }
@@ -51,16 +52,14 @@ function attach(socket, game, player) {
   presenceChanged(socket.data.pub);
 }
 
-// Computer players: one move per second per room, waiting while dice and pieces animate on screen.
+// Computer players: they wait while dice and pieces animate on screen, then think for a moment (botTick).
 setInterval(() => {
-  const now = Date.now();
   for (const g of rooms.values()) {
     if (g.status !== 'playing' || !g.players.some((p) => (p.bot || g.isAway(p)) && !p.bankrupt)) continue;
     if (!g.players.some((p) => !p.bot && p.connected)) continue; // nobody is watching: pause the bots
-    if (now - g.lastAnimAt < 3800) continue;
-    try { botStep(g); } catch (e) { console.error('[bot]', e); }
+    try { botTick(g); } catch (e) { console.error('[bot]', e); }
   }
-}, 1000).unref();
+}, 100).unref();
 
 // ======================= friends & presence =======================
 // Each browser has a profile: a secret (never shared), a public id and a short friend code.

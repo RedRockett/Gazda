@@ -1,7 +1,7 @@
 // Plays many random games straight against the rules engine and checks that nothing breaks.
 // Run with: npm test
 import { Game } from '../game/engine.js';
-import { TILES, GROUP_TILES, RULES } from '../shared/board.js';
+import { TILES, GROUP_TILES, RULES, CHANCE, CHEST } from '../shared/board.js';
 import { LAWS } from '../shared/laws.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -44,7 +44,7 @@ function check(g, where) {
   const held = g.players.flatMap((p) => p.jailCards);
   for (const d of ['chance', 'chest']) {
     const n = g.decks[d].length + held.filter((c) => c.deck === d).length;
-    if (n !== 16) fail(`${d} deck has ${n} cards`);
+    if (n !== (d === 'chance' ? CHANCE : CHEST).length) fail(`${d} deck has ${n} cards`);
   }
 }
 
@@ -56,6 +56,12 @@ function act(g, p, a) {
 }
 
 function randomSideAction(g) {
+  // players who are out vote with the people, back somebody, react, and send rubbish
+  const out = g.players.filter((q) => q.bankrupt);
+  if (out.length && Math.random() < 0.3) {
+    const q = pick(out);
+    act(g, q, pick([{ type: 'vote', yes: Math.random() < 0.5 }, { type: 'back', target: pick([...g.players.map((x) => x.id), null, {}, '__proto__']) }, { type: 'react', r: pick(['bravo', 'nope', 7]) }, { type: 'roll' }]));
+  }
   const p = pick(g.active());
   const mine = g.owners.map((o, i) => (o === p.id ? i : -1)).filter((i) => i >= 0);
   const r = Math.random();

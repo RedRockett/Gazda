@@ -7,8 +7,13 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { TILES, GROUPS, JAIL_INDEX } from '/shared/board.js';
 import { BOARD_Y, CITY_HALF, buildCity, buildEnvironment, buildDecks, cardFront } from './world.js';
 import { ICONS, roundRect, wrapText, poly } from './icons.js';
+import { createCinema } from './cinema.js';
+import { createDaylight } from './daylight.js';
 import * as FX from './fx.js';
+import { buildPiece, idle } from './pieces.js';
+import { Streets } from './streetlife.js';
 import { sfx } from './sfx.js';
+import { animScale } from '/shared/tempo.js';
 
 // Board geometry (world units). Corners are 1.6 wide, normal tiles 1.0.
 const W = 1, C = 1.6, H = (2 * C + 9 * W) / 2; // half board size = 6.1
@@ -253,162 +258,16 @@ function shade(hex, amt) {
   return `#${c.getHexString()}`;
 }
 
-// ---------- tokens: polished metal figures on a coloured base ----------
-function lathe(points, segs = 40) {
-  return new THREE.LatheGeometry(points.map(([r, y]) => new THREE.Vector2(r, y)), segs);
-}
-export function tokenMesh(kind, color) {
-  const metal = new THREE.MeshPhysicalMaterial({ color: '#dfe3e8', metalness: 1, roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.1 });
-  const dark = new THREE.MeshStandardMaterial({ color: '#25282c', metalness: 0.4, roughness: 0.45 });
-  const body = new THREE.Group();
-  const add = (geo, m = metal, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); body.add(o); return o; };
-  switch (kind) {
-    default: case 'cone': // classic pawn
-      add(lathe([[0, 0], [0.13, 0], [0.135, 0.02], [0.12, 0.035], [0.08, 0.06], [0.055, 0.2], [0.095, 0.225], [0.095, 0.24], [0.045, 0.26], [0, 0.26]]));
-      add(new THREE.SphereGeometry(0.075, 32, 20), metal, 0, 0.315);
-      break;
-    case 'sphere': // bell
-      add(lathe([[0, 0.34], [0.03, 0.34], [0.05, 0.31], [0.07, 0.22], [0.1, 0.1], [0.15, 0.03], [0.165, 0], [0.155, -0.005], [0.13, 0.012], [0, 0.02]]));
-      add(new THREE.TorusGeometry(0.03, 0.011, 10, 20), metal, 0, 0.37);
-      add(new THREE.SphereGeometry(0.03, 16, 12), metal, 0, 0.03);
-      break;
-    case 'cylinder': // rakija bottle (čuturica)
-      add(lathe([[0, 0], [0.12, 0], [0.13, 0.04], [0.132, 0.2], [0.11, 0.26], [0.045, 0.31], [0.038, 0.38], [0.05, 0.39], [0.05, 0.43], [0, 0.43]]));
-      add(new THREE.TorusGeometry(0.133, 0.012, 8, 32), metal, 0, 0.12).rotation.x = Math.PI / 2;
-      break;
-    case 'torus': { // coffee cup with saucer (fildžan)
-      add(lathe([[0, 0], [0.17, 0], [0.175, 0.012], [0.165, 0.02], [0.08, 0.026], [0, 0.026]]));
-      add(lathe([[0, 0.026], [0.07, 0.026], [0.11, 0.07], [0.122, 0.18], [0.108, 0.18], [0.098, 0.08], [0, 0.07]]));
-      const handle = add(new THREE.TorusGeometry(0.045, 0.013, 10, 20, Math.PI * 1.4), metal, 0.12, 0.11);
-      handle.rotation.z = -Math.PI * 0.7;
-      break;
-    }
-    case 'box': { // fortress tower
-      add(lathe([[0, 0], [0.13, 0], [0.135, 0.02], [0.1, 0.05], [0.09, 0.27], [0.122, 0.3], [0.122, 0.33], [0, 0.33]]));
-      for (let k = 0; k < 6; k++) {
-        const a = (k / 6) * Math.PI * 2;
-        add(new THREE.BoxGeometry(0.05, 0.05, 0.035), metal, Math.cos(a) * 0.1, 0.355, Math.sin(a) * 0.1).rotation.y = -a;
-      }
-      add(new THREE.BoxGeometry(0.03, 0.06, 0.01), dark, 0, 0.16, 0.093);
-      break;
-    }
-    case 'sajkaca': { // traditional Serbian cap: boat-shaped crown with a crease and a cockade
-      const band = add(new THREE.CylinderGeometry(0.105, 0.115, 0.045, 32), metal, 0, 0.022);
-      band.scale.set(1.35, 1, 0.82);
-      const crown = add(new THREE.SphereGeometry(0.105, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), metal, 0, 0.045);
-      crown.scale.set(1.35, 0.95, 0.72);
-      const crease = add(new THREE.BoxGeometry(0.25, 0.018, 0.012), metal, 0, 0.142);
-      crease.scale.set(1, 1, 1);
-      for (const s of [-1, 1]) { // the two peaks at front and back
-        const peak = add(new THREE.ConeGeometry(0.03, 0.05, 12), metal, s * 0.12, 0.1);
-        peak.rotation.z = -s * 0.9;
-      }
-      add(new THREE.CylinderGeometry(0.022, 0.022, 0.008, 16), dark, 0.0, 0.08, 0.077).rotation.x = Math.PI / 2;
-      break;
-    }
-    case 'opanak': { // traditional leather shoe with the curled-up toe (kljun)
-      const sole = add(new THREE.CylinderGeometry(0.075, 0.075, 0.025, 32), metal, 0, 0.012);
-      sole.scale.set(1.9, 1, 1);
-      const upper = add(new THREE.SphereGeometry(0.08, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), metal, -0.03, 0.022);
-      upper.scale.set(1.55, 1.0, 0.9);
-      const toe = add(new THREE.TorusGeometry(0.035, 0.014, 10, 24, Math.PI * 1.3), metal, 0.115, 0.06);
-      toe.rotation.z = -Math.PI * 0.55;
-      for (let k = 0; k < 4; k++) add(new THREE.TorusGeometry(0.07 - k * 0.006, 0.004, 6, 24, Math.PI), dark, -0.06 + k * 0.035, 0.03).rotation.y = Math.PI / 2;
-      break;
-    }
-    case 'gusle': { // one-string folk fiddle: round body, long neck, carved head
-      const body = add(new THREE.SphereGeometry(0.09, 32, 20), metal, 0, 0.11);
-      body.scale.set(1, 1.15, 0.45);
-      add(new THREE.CylinderGeometry(0.075, 0.075, 0.006, 32), dark, 0, 0.11, 0.035).rotation.x = Math.PI / 2;
-      add(new THREE.CylinderGeometry(0.016, 0.02, 0.24, 12), metal, 0, 0.32);
-      add(new THREE.ConeGeometry(0.03, 0.07, 4), metal, 0, 0.47);
-      add(new THREE.BoxGeometry(0.004, 0.33, 0.004), dark, 0, 0.29, 0.03);
-      add(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 8), metal, 0, 0.42, 0).rotation.z = Math.PI / 2;
-      break;
-    }
-    case 'truba': { // Guča brass trumpet standing on its bell
-      add(lathe([[0.0, 0.0], [0.11, 0.0], [0.1, 0.012], [0.06, 0.04], [0.03, 0.09], [0.02, 0.14], [0, 0.14]]));
-      add(new THREE.CylinderGeometry(0.016, 0.016, 0.16, 12), metal, 0, 0.21);
-      const loop = add(new THREE.TorusGeometry(0.05, 0.013, 10, 24, Math.PI), metal, 0.05, 0.29);
-      loop.rotation.z = 0;
-      add(new THREE.CylinderGeometry(0.016, 0.016, 0.12, 12), metal, 0.1, 0.23);
-      for (let k = 0; k < 3; k++) add(new THREE.CylinderGeometry(0.012, 0.012, 0.05, 10), metal, 0.05, 0.2 + k * 0.035, 0.02).rotation.x = Math.PI / 2;
-      add(lathe([[0, 0], [0.018, 0], [0.012, 0.03], [0.02, 0.05], [0, 0.05]]), metal, 0.1, 0.17).rotation.z = Math.PI;
-      break;
-    }
-    case 'tesla': { // Tesla coil: base, wound coil and the doughnut on top
-      add(new THREE.CylinderGeometry(0.1, 0.12, 0.04, 32), metal, 0, 0.02);
-      const pts = [];
-      for (let k = 0; k <= 24; k++) pts.push([k % 2 ? 0.042 : 0.036, 0.04 + k * 0.011]);
-      add(lathe([[0, 0.04], ...pts, [0, 0.04 + 24 * 0.011]]), metal);
-      add(new THREE.CylinderGeometry(0.008, 0.008, 0.05, 8), metal, 0, 0.33);
-      add(new THREE.TorusGeometry(0.075, 0.03, 16, 40), metal, 0, 0.37).rotation.x = Math.PI / 2;
-      add(new THREE.SphereGeometry(0.012, 10, 8), metal, 0, 0.405);
-      break;
-    }
-    case 'avala': { // mini Avala TV tower
-      for (let k = 0; k < 3; k++) {
-        const a = (k / 3) * Math.PI * 2;
-        const leg = add(new THREE.CylinderGeometry(0.012, 0.018, 0.13, 8), metal, Math.cos(a) * 0.04, 0.06, Math.sin(a) * 0.04);
-        leg.rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35);
-      }
-      add(new THREE.CylinderGeometry(0.018, 0.03, 0.26, 16), metal, 0, 0.25);
-      add(new THREE.CylinderGeometry(0.05, 0.04, 0.05, 20), metal, 0, 0.36);
-      add(new THREE.CylinderGeometry(0.03, 0.05, 0.02, 20), metal, 0, 0.395);
-      add(new THREE.CylinderGeometry(0.006, 0.008, 0.1, 8), metal, 0, 0.455);
-      break;
-    }
-    case 'cevapi': { // plate of ćevapi with lepinja and onion
-      add(lathe([[0, 0], [0.15, 0], [0.165, 0.025], [0.155, 0.028], [0.13, 0.012], [0, 0.012]]));
-      const lep = add(new THREE.SphereGeometry(0.09, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), metal, -0.03, 0.012);
-      lep.scale.set(1, 0.35, 1);
-      for (let k = 0; k < 5; k++) {
-        const c = add(new THREE.CapsuleGeometry(0.014, 0.06, 4, 10), metal, -0.03 + (k - 2) * 0.03, 0.06, 0.0);
-        c.rotation.x = Math.PI / 2;
-      }
-      for (let k = 0; k < 3; k++) add(new THREE.TorusGeometry(0.018, 0.005, 6, 14), metal, 0.1, 0.03 + k * 0.003, -0.05 + k * 0.025).rotation.x = Math.PI / 2;
-      break;
-    }
-    case 'lopta': { // basketball on a little stand
-      add(new THREE.CylinderGeometry(0.03, 0.06, 0.06, 20), metal, 0, 0.03);
-      add(new THREE.SphereGeometry(0.12, 32, 24), metal, 0, 0.18);
-      for (const [rx, ry] of [[Math.PI / 2, 0], [0, 0], [0, Math.PI / 2]]) {
-        const seam = add(new THREE.TorusGeometry(0.121, 0.004, 6, 48), dark, 0, 0.18);
-        seam.rotation.set(rx, ry, 0);
-      }
-      break;
-    }
-    case 'octahedron': { // little Yugo car, facing +x
-      const shell = new THREE.Shape();
-      shell.moveTo(-0.17, 0); shell.lineTo(0.17, 0); shell.lineTo(0.17, 0.08); shell.lineTo(0.08, 0.1);
-      shell.lineTo(0.05, 0.18); shell.lineTo(-0.12, 0.18); shell.lineTo(-0.16, 0.1); shell.closePath();
-      const geo = new THREE.ExtrudeGeometry(shell, { depth: 0.18, bevelEnabled: true, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 3 });
-      geo.translate(0, 0.035, -0.09);
-      add(geo);
-      const glass = new THREE.MeshPhysicalMaterial({ color: '#223', metalness: 0.2, roughness: 0.05, clearcoat: 1 });
-      const win = new THREE.Shape();
-      win.moveTo(0.035, 0.11); win.lineTo(0.06, 0.17); win.lineTo(-0.11, 0.17); win.lineTo(-0.14, 0.11); win.closePath();
-      const wg = new THREE.ExtrudeGeometry(win, { depth: 0.214, bevelEnabled: false });
-      wg.translate(0, 0.035, -0.107);
-      add(wg, glass);
-      for (const [x, z] of [[0.1, 0.1], [-0.1, 0.1], [0.1, -0.1], [-0.1, -0.1]]) {
-        add(new THREE.CylinderGeometry(0.045, 0.045, 0.04, 20), dark, x, 0.045, z).rotation.x = Math.PI / 2;
-      }
-    }
-  }
-  body.position.y = 0.07;
-  body.traverse((m) => { if (m.isMesh) m.castShadow = true; });
-  const g = new THREE.Group();
-  const base = new THREE.Mesh(lathe([[0, 0], [0.2, 0], [0.21, 0.015], [0.205, 0.04], [0.18, 0.07], [0, 0.07]]),
-    new THREE.MeshPhysicalMaterial({ color, metalness: 0.2, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.15 }));
-  base.castShadow = true;
-  g.add(base, body);
-  g.userData.body = body;
-  return g;
-}
-
 // Small rendered pictures of each piece, for the lobby and the player list.
+const PREVIEW_TURN = { cylinder: 0.3, gusle: 0.3, octahedron: 0.02, sajkaca: -0.3, opanak: 0.05, truba: 0.1, cevapi: 0.2, box: 0.3 }; // each piece from its best side
 const previewCache = new Map();
+// Fill the picture with the piece, whatever its height, so it stays readable at 30 pixels
+function frameToFit(cam, m) {
+  const size = new THREE.Box3().setFromObject(m), mid = size.getCenter(new THREE.Vector3());
+  const r = Math.max(0.25, 0.105 + size.getSize(new THREE.Vector3()).y * 0.48);
+  cam.position.copy(mid).add(new THREE.Vector3(0.46, 0.42, 0.78).setLength(r / Math.sin(THREE.MathUtils.degToRad(cam.fov / 2))));
+  cam.lookAt(mid);
+}
 let previewKit = null;
 export function tokenPreview(kind, color) {
   const key = `${kind}${color}`;
@@ -417,20 +276,20 @@ export function tokenPreview(kind, color) {
     if (!previewKit) {
       const r = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
       r.setPixelRatio(1); r.setSize(160, 160);
-      r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.ACESFilmicToneMapping;
+      r.outputColorSpace = THREE.SRGBColorSpace; r.toneMapping = THREE.NeutralToneMapping; // keeps the player's colour true
       const sc = new THREE.Scene();
       sc.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), 0.04).texture;
-      sc.environmentIntensity = 0.8;
-      sc.add(new THREE.HemisphereLight('#ffffff', '#667788', 1.2));
-      const sun = new THREE.DirectionalLight('#ffffff', 2.2); sun.position.set(2, 4, 3); sc.add(sun);
+      sc.environmentIntensity = 0.45;
+      sc.add(new THREE.HemisphereLight('#ffffff', '#8a90a0', 1.1));
+      const sun = new THREE.DirectionalLight('#ffffff', 1.7); sun.position.set(2, 4, 3); sc.add(sun);
       const cam = new THREE.PerspectiveCamera(30, 1, 0.1, 10);
-      cam.position.set(0.62, 0.55, 1.05); cam.lookAt(0, 0.21, 0);
       previewKit = { r, sc, cam };
     }
     const { r, sc, cam } = previewKit;
-    const m = tokenMesh(kind, color);
-    m.rotation.y = -0.7;
+    const m = buildPiece(kind, color);
+    m.rotation.y = PREVIEW_TURN[kind] ?? -0.7;
     sc.add(m);
+    frameToFit(cam, m);
     r.render(sc, cam);
     const url = r.domElement.toDataURL('image/png');
     sc.remove(m);
@@ -528,9 +387,7 @@ export class BoardScene {
     this.turnRing.visible = false;
     this.scene.add(this.turnRing);
 
-    this.ownerMarks = new Map(); // tile -> mesh
-    this.mortgageMarks = new Map();
-    this.buildings = new Map(); // tile -> {count, group}
+    this.streets = new Streets(this, tileGeom); // owner frames, mortgages, houses and hotels
     this.tokens = new Map(); // pid -> {mesh, pos, inJail}
     this.highlight = null;
     this.queue = Promise.resolve();
@@ -550,6 +407,8 @@ export class BoardScene {
     this.state = null;
     this.onDice = null; // set by main.js: plays the dice overlay
 
+    this.cinema = createCinema(this);     // opening sweep and quiet scenery shots
+    this.daylight = createDaylight(this); // day turns to evening over a game
     this.setupPicking();
     this.onResize = () => this.resize();
     window.addEventListener('resize', this.onResize);
@@ -596,6 +455,7 @@ export class BoardScene {
   resetView() {
     // During a follow shot, go to the default view once the shot ends.
     if (this.follow) { this.follow.resetAfter = true; return; }
+    this.cinema.cancel();
     this.userMoved = false; this.homing = null;
     const { pos, target, dist } = this.defaultPose();
     this.camera.position.copy(pos);
@@ -652,7 +512,7 @@ export class BoardScene {
       if (f.returning) { f.returning = false; f.pos.copy(this.camera.position); f.target.copy(this.controls.target); }
       return;
     }
-    const saved = { pos: this.camera.position.clone(), target: this.controls.target.clone() };
+    const saved = this.cinema.handOver() || { pos: this.camera.position.clone(), target: this.controls.target.clone() };
     // keep the direction the player was looking from, but come in lower and closer
     const look = saved.pos.clone().sub(saved.target);
     const azimuth = Math.atan2(look.x, look.z);
@@ -661,7 +521,7 @@ export class BoardScene {
     this.follow = {
       mesh: tk.mesh, saved, azimuth,
       dist: narrow ? 11 : 8.5, polar: THREE.MathUtils.degToRad(narrow ? 36 : 48),
-      target: saved.target.clone(), pos: saved.pos.clone(), resetAfter: false, seq: 0, returning: false,
+      target: this.controls.target.clone(), pos: this.camera.position.clone(), resetAfter: false, seq: 0, returning: false,
     };
     this.controls.enabled = false;
   }
@@ -694,6 +554,7 @@ export class BoardScene {
 
   // Glide back to the default board view (after the player has looked around)
   glideHome() {
+    if (this.cinema.active) { this.cinema.refit(); return; }
     const home = this.defaultPose();
     this.userMoved = false;
     if (this.camera.position.distanceTo(home.pos) < 0.2 && this.controls.target.distanceTo(home.target) < 0.2) return;
@@ -715,15 +576,14 @@ export class BoardScene {
   revealOwner(i) {
     if (!this.hiddenOwner.delete(i)) return;
     this.syncOwnership(this.state, true);
-    const mark = this.ownerMarks.get(i);
-    if (mark) { const s0 = mark.scale.clone(); this.tween(450, (t) => mark.scale.set(s0.x * Math.max(0.01, t < 0.7 ? t / 0.7 * 1.2 : 1.2 - (t - 0.7) / 0.3 * 0.2), s0.y, s0.z)); }
+    this.streets.showOwner(i);
   }
   revealMortgage(i) {
     if (!this.hiddenMortgage.delete(i)) return;
     this.syncOwnership(this.state, true);
-    const mm = this.mortgageMarks.get(i);
-    if (mm) this.tween(500, (t) => { mm.material.opacity = 0.45 * t; });
+    this.streets.showMortgage(i);
   }
+  setNight(k) { this.streets.setNight(k); } // 0 = day … 1 = night: windows, hotel signs, owner bars
 
   updateFollow(dt) {
     const f = this.follow;
@@ -780,6 +640,7 @@ export class BoardScene {
   redrawBoard() {
     this.boardTex.image = drawBoardTexture();
     this.boardTex.needsUpdate = true;
+    this.streets.redraw();
   }
 
   frame() {
@@ -827,12 +688,15 @@ export class BoardScene {
       this.turnRing.material.opacity = 0.55 + Math.sin(now / 300) * 0.25;
     }
     for (const [pid, t] of this.tokens) {
-      t.mesh.userData.body.position.y = 0.07 + (pid === cur && !this.animating ? 0.04 + Math.sin(now / 350) * 0.03 : 0);
+      idle(t.mesh, now / 1000, pid === cur && !this.animating);
     }
+    this.streets.tick(now);
     if (this.autoReturn && this.userMoved && !this.touching && !this.follow && !this.homing &&
         now - this.lastTouch > 5000 * (window.__animScale || 1)) this.glideHome();
+    this.daylight.update(Math.min(0.1, dt));
+    const filming = this.cinema.update(Math.min(0.1, dt), now);
     if (this.follow) this.updateFollow(Math.min(0.1, dt));
-    else this.controls.update();
+    else if (!filming) this.controls.update();
     if (this.tweens.length || this.shadowFrames > 0) {
       this.renderer.shadowMap.needsUpdate = true;
       if (this.shadowFrames > 0) this.shadowFrames--;
@@ -916,7 +780,7 @@ export class BoardScene {
   }
 
   tween(dur, fn) {
-    dur *= window.__animScale || 1; // slow motion for testing
+    dur *= animScale(); // game speed (and slow motion for testing)
     return new Promise((done) => this.tweens.push({ start: performance.now(), dur, fn, done }));
   }
 
@@ -927,6 +791,7 @@ export class BoardScene {
     const el = this.renderer.domElement;
     el.addEventListener('pointerdown', (e) => { down = [e.clientX, e.clientY]; });
     el.addEventListener('pointerup', (e) => {
+      if (this.cinema.active) return; // that tap ended a camera shot
       if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
       const r = el.getBoundingClientRect();
       v.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
@@ -983,6 +848,7 @@ export class BoardScene {
   update(state, events = []) {
     const prev = this.state;
     this.state = state;
+    this.daylight.setState(state);
     if (prev) {
       for (const e of events) {
         if (e.type === 'buy') this.hiddenOwner.add(e.tile);
@@ -1000,7 +866,7 @@ export class BoardScene {
         continue;
       }
       if (!tk) {
-        const mesh = tokenMesh(p.token, p.color);
+        const mesh = buildPiece(p.token, p.color);
         tk = { mesh, pos: p.pos, inJail: p.inJail };
         const [x, z] = this.tokenSpot(state, p.id, p.pos, p.inJail);
         mesh.position.set(x, BOARD_Y, z);
@@ -1061,6 +927,7 @@ export class BoardScene {
       case 'law': return FX.lawResult(this, e);
       case 'build':
         // a new hotel is a big deal: fireworks over the city in the builder's colour
+        if (e.houses === 5 && !e.sold) FX.cheer(this, e.pid);
         if (e.houses === 5 && !e.sold) FX.celebrate(this, this.state.players.find((p) => p.id === e.pid)?.color || '#f2c14e', { rockets: 3 });
         return null;
       case 'bankrupt': if (!this.follow) this.shotAt(FX.spotOf(this, e.pid, 0)); await FX.bankrupt(this, e); this.removeToken(e.pid); return;
@@ -1069,6 +936,8 @@ export class BoardScene {
         if (e.reason === 'jackpot') return FX.jackpot(this, e);
         if (e.reason === 'start') return FX.salary(this, e);
         if (['tax', 'bail'].includes(e.reason) || (e.reason === 'card' && (e.to === 'bank' || e.to === 'pot'))) return FX.tax(this, e);
+        // small sums from the bank (basic income, bonuses) and loans play along with whatever comes next
+        if (e.from === 'bank' && ['law', 'sell', 'mortgage'].includes(e.reason) || e.reason === 'build') { FX.payment(this, e); return null; }
         return FX.payment(this, e);
       default: return null;
     }
@@ -1164,13 +1033,14 @@ export class BoardScene {
       }
       const lights = toJail ? FX.toJail(this) : null;
       await hop(e.to, 800, 2.4, toJail, Math.PI * 2, headingAt(e.to));
-      if (lights) await Promise.race([lights, sleep(2600 * (window.__animScale || 1))]); // stay for the police lights
+      if (toJail) FX.flinch(this, e.pid); // rattles the bars
+      if (lights) await Promise.race([lights, sleep(2600 * animScale())]); // stay for the police lights
       if (toJail && this.follow) this.follow.focus = null;
     } else {
       const dir = e.mode === 'back' ? -1 : 1;
       let i = e.from;
       const steps = dir > 0 ? (e.to - e.from + 40) % 40 : (e.from - e.to + 40) % 40;
-      const dur = steps > 12 ? 120 : 175;
+      const dur = steps > 12 ? 110 : 155;
       for (let s = 0; s < steps; s++) {
         i = (i + dir + 40) % 40;
         await hop(i, dur, 0.32);
@@ -1236,7 +1106,7 @@ export class BoardScene {
       c.scale.setScalar(s0 + (s1 - s0) * k);
     };
     await this.tween(700, go(home, target, 0, face, 1, 1.7));
-    await sleep((shot ? 3000 : 2400) * (window.__animScale || 1));
+    await sleep((shot ? 3000 : 2400) * animScale('read'));
     if (shot && this.follow?.mesh === c) { this.follow.shot = null; if (!this.animating) this.endFollow(); }
     await this.tween(600, go(target, home, face, 0, 1.7, 1));
     c.position.copy(home);
@@ -1246,119 +1116,10 @@ export class BoardScene {
   }
 
   // ---------- ownership, mortgages, buildings ----------
-  syncOwnership(state, animate = false) {
-    const color = (pid) => state.players.find((p) => p.id === pid)?.color;
-    for (let i = 0; i < TILES.length; i++) {
-      const g = tileGeom(i);
-      const owner = this.hiddenOwner.has(i) ? null : state.owners[i];
-      let mark = this.ownerMarks.get(i);
-      if (owner) {
-        if (!mark) {
-          const long = W * 0.84, thin = 0.13;
-          const alongX = g.along[0] !== 0;
-          mark = new THREE.Mesh(new THREE.CapsuleGeometry(thin / 2, long - thin, 6, 16),
-            new THREE.MeshPhysicalMaterial({ roughness: 0.3, clearcoat: 1 }));
-          mark.rotation.set(alongX ? 0 : Math.PI / 2, 0, alongX ? Math.PI / 2 : 0);
-          mark.scale.set(1, 1, 0.5);
-          mark.position.set(g.x - g.inward[0] * (C / 2 + 0.1), BOARD_Y + 0.01, g.z - g.inward[1] * (C / 2 + 0.1));
-          mark.castShadow = true;
-          this.scene.add(mark);
-          this.ownerMarks.set(i, mark);
-        }
-        mark.material.color.set(color(owner) || '#888');
-      } else if (mark) {
-        this.scene.remove(mark); this.ownerMarks.delete(i);
-      }
-
-      let mm = this.mortgageMarks.get(i);
-      if (this.hiddenMortgage.has(i) ? this.hiddenMortgage.get(i) : state.mortgaged[i]) {
-        if (!mm) {
-          mm = new THREE.Mesh(new THREE.PlaneGeometry(g.sx * 0.98, g.sz * 0.98),
-            new THREE.MeshBasicMaterial({ color: '#000', transparent: true, opacity: 0.45, depthWrite: false }));
-          mm.rotation.x = -Math.PI / 2;
-          mm.position.set(g.x, BOARD_Y + 0.003, g.z);
-          this.scene.add(mm);
-          this.mortgageMarks.set(i, mm);
-        }
-      } else if (mm) { this.scene.remove(mm); this.mortgageMarks.delete(i); }
-
-      const count = state.houses[i];
-      const cur = this.buildings.get(i);
-      if ((cur?.count || 0) !== count) {
-        const before = cur?.count || 0;
-        if (cur) this.scene.remove(cur.group);
-        if (animate && count < before) FX.dust(this, this.buildingSpot(i), { n: 10 });
-        if (count) {
-          const grp = this.makeBuildings(i, count, animate && count > before ? (count === 5 ? 0 : count - 1) : -2);
-          this.scene.add(grp);
-          this.buildings.set(i, { count, group: grp });
-        } else this.buildings.delete(i);
-      }
-    }
-  }
+  syncOwnership(state, animate = false) { this.streets.sync(state, animate); }
 
   buildingSpot(i) {
     const g = tileGeom(i), bandDepth = C * 0.23;
     return new THREE.Vector3(g.x + g.inward[0] * (C / 2 - bandDepth / 2), BOARD_Y, g.z + g.inward[1] * (C / 2 - bandDepth / 2));
-  }
-
-  // dropIndex: which building falls from the sky (-1 = pop all in, -2 = no animation)
-  makeBuildings(i, count, dropIndex = -1) {
-    const g = tileGeom(i);
-    const grp = new THREE.Group();
-    const bandDepth = C * 0.23;
-    const cx = g.x + g.inward[0] * (C / 2 - bandDepth / 2), cz = g.z + g.inward[1] * (C / 2 - bandDepth / 2);
-    const rotY = Math.atan2(g.along[0], g.along[1]) - Math.PI / 2;
-    // a box with a gable roof and a chimney, like classic board-game houses
-    const make = (color, w, h, d) => {
-      const m = new THREE.Group();
-      const mat = new THREE.MeshPhysicalMaterial({ color, roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.2 });
-      const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      box.position.y = h / 2;
-      const roofGeo = new THREE.CylinderGeometry(d * 0.62, d * 0.62, w * 1.06, 3);
-      roofGeo.rotateZ(Math.PI / 2);
-      roofGeo.rotateX(-Math.PI / 2); // point the triangle up
-      const roof = new THREE.Mesh(roofGeo, mat);
-      roof.scale.y = 0.9;
-      roof.position.y = h + d * 0.28;
-      const chimney = new THREE.Mesh(new THREE.BoxGeometry(w * 0.14, d * 0.45, w * 0.14), mat);
-      chimney.position.set(w * 0.26, h + d * 0.32, -d * 0.12);
-      box.castShadow = roof.castShadow = chimney.castShadow = true;
-      m.add(box, roof, chimney);
-      return m;
-    };
-    if (count === 5) {
-      grp.add(make('#C62828', 0.5, 0.2, 0.24));
-    } else {
-      for (let k = 0; k < count; k++) {
-        const h = make('#2E9E4F', 0.17, 0.13, 0.2);
-        h.position.x = (k - (count - 1) / 2) * 0.22;
-        grp.add(h);
-      }
-    }
-    grp.position.set(cx, BOARD_Y, cz);
-    grp.rotation.y = rotY;
-    if (dropIndex >= 0 && grp.children[dropIndex]) {
-      // the new building drops from the sky, lands with a squash, and kicks up dust
-      const b = grp.children[dropIndex];
-      const y0 = b.position.y;
-      b.position.y = y0 + 3;
-      const world = this.buildingSpot(i);
-      this.tween(520, (t) => { b.position.y = y0 + 3 * (1 - t * t); }).then(() => {
-        sfx.thunk();
-        FX.dust(this, world, { n: 12, spread: 0.55 });
-        this.tween(260, (t) => {
-          const sq = Math.sin(t * Math.PI) * 0.28 * (1 - t * 0.5);
-          b.scale.set(1 + sq, 1 - sq, 1 + sq);
-        }).then(() => b.scale.set(1, 1, 1));
-      });
-    } else if (dropIndex === -1) {
-      grp.scale.setScalar(0.01);
-      this.tween(400, (t) => {
-        const k = t < 0.7 ? (t / 0.7) * 1.15 : 1.15 - ((t - 0.7) / 0.3) * 0.15; // pop with a small overshoot
-        grp.scale.setScalar(Math.max(0.01, k));
-      });
-    }
-    return grp;
   }
 }

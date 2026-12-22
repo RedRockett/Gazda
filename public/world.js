@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { ICONS, NAME_FONT, roundRect } from './icons.js';
+import { ICONS, NAME_FONT, roundRect, fitText, CARD_TEXT } from './icons.js';
 import { buildScenery } from './scenery.js';
 
 export const BOARD_Y = 0.15; // printed board surface
@@ -962,8 +962,10 @@ export function buildCity(scene) {
 
   const lm = new THREE.Matrix4(), lq = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), lv = new THREE.Vector3(), ls = new THREE.Vector3();
   let time = 0;
+  let night = 0; // 0 by day … 1 in the evening: windows glow brighter
 
   return {
+    setNight(k) { night = k; },
     // ----- reactions to game moments -----
     // Police cars race over the bridges with flashing lights; Kula strobes red and blue.
     police(dur = 4.5) {
@@ -1017,7 +1019,7 @@ export function buildCity(scene) {
         else power = Math.random() < (p - 0.6) / 0.4 ? 1 : 0.05;            // flicker back on
         if (p > 0.95) power = 1;
       }
-      for (const m of lit) m.emissiveIntensity = m.userData.baseGlow * power;
+      for (const m of lit) m.emissiveIntensity = m.userData.baseGlow * power * (1 + night * 1.5);
       const k = show.kula;
       if (k) {
         k.t += dt;
@@ -1221,6 +1223,8 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
   const world = scene;
   scene = new THREE.Group(); // static props are collected here and merged at the end
   const updaters = [];
+  const parts = { preset, S, sky: null, clouds: [], cloudColor: preset === 'beach' ? '#ffd2b8' : '#ffffff', stars: null, moon: null, lamps: null }; // for daylight.js
+  const evening = ['terrace', 'winter', 'beach', 'selo'].includes(preset); // scenes where night falls during a game
   // soft reflections for metal and glass
   const pmrem = new THREE.PMREMGenerator(renderer);
   world.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
@@ -1236,7 +1240,7 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
         c.fillStyle = g; c.fillRect(0, 0, w, h);
       }),
     }));
-    world.add(sky);
+    world.add(sky); parts.sky = sky;
   }
   world.background = new THREE.Color(S.bg);
   if (S.clouds) {
@@ -1249,14 +1253,15 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
       }
     });
     for (let i = 0; i < 14; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, transparent: true, opacity: rr(0.6, 0.95) * S.clouds, depthWrite: false, color: preset === 'beach' ? '#ffd2b8' : '#ffffff' }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: cloudTex, fog: false, transparent: true, opacity: rr(0.6, 0.95) * S.clouds, depthWrite: false, color: parts.cloudColor }));
+      parts.clouds.push(sp.material);
       const a = rnd() * Math.PI * 2, r = rr(70, 130);
       sp.position.set(Math.cos(a) * r, rr(18, 45), Math.sin(a) * r);
       sp.scale.set(rr(30, 55), rr(12, 20), 1);
       scene.add(sp);
     }
   }
-  if (S.stars) {
+  if (S.stars || evening) {
     const n = 700, pos = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, el = rr(0.08, 1.45), r = 150;
@@ -1269,6 +1274,11 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
     const moon = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTexture(), color: '#fff4d8', fog: false }));
     moon.position.set(-60, 70, -90); moon.scale.setScalar(16);
     world.add(moon);
+    if (evening) { // there from the start, but invisible until dusk
+      moon.material.transparent = true; moon.material.depthWrite = false;
+      stars.material.opacity = moon.material.opacity = 0;
+      parts.stars = stars; parts.moon = moon;
+    }
   }
   world.fog = new THREE.Fog(S.fog, 55, 190);
 
@@ -1339,6 +1349,18 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
       world.add(sp); bulbs.push(sp);
     }
     updaters.push((dt, time) => { for (const b of bulbs) b.material.opacity = 0.75 + Math.sin(time * 2 + b.userData.ph) * 0.12; });
+  }
+  if (evening) { // lamps along the railing that come on at dusk (one draw call)
+    const pos = [], col = [], c = new THREE.Color(), y = -4.5 + (preset === 'terrace' ? 4.1 : 3.1);
+    for (let s = -R; s < R; s += 1.8) for (const [x, z] of [[s, -R], [R, s], [-s, R], [-R, -s]]) {
+      pos.push(x, y - Math.abs(Math.sin(((s + R) / 7.2) * Math.PI)) * 0.4, z);
+      c.set(pickR(['#ffd27a', '#ffb45a', '#ffe6a8'])); col.push(c.r, c.g, c.b);
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    parts.lamps = new THREE.Points(g, new THREE.PointsMaterial({ map: glowTexture(), size: 1.7, vertexColors: true, transparent: true, depthWrite: false, opacity: 0 }));
+    parts.lamps.userData.dynamic = true;
+    world.add(parts.lamps);
   }
   // indoors: panelled walls with wall lamps (Casino)
   if (S.room) {
@@ -1426,7 +1448,7 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
   mergeStatic(scene);
   world.add(scene);
   let time = 0;
-  return { sun, hemi, update(dt) { time += dt; for (const u of updaters) u(dt, time); }, event: () => life.event() };
+  return { sun, hemi, parts, update(dt) { time += dt; for (const u of updaters) u(dt, time); }, event: () => life.event() };
 }
 
 // ---------- card decks lying on the table ----------
@@ -1463,13 +1485,9 @@ export function cardFront(kind, text = '') {
     c.font = `700 ${kind === 'chance' ? 46 : 34}px ${NAME_FONT}`;
     c.fillText(st.title, w / 2, 57);
     c.save(); c.translate(w / 2, 165); ICONS[st.icon](c, 110); c.restore();
-    c.fillStyle = '#2a2a2a'; c.font = '500 25px Inter, Arial, sans-serif';
-    const words = text.split(' '); let line = '', y = 255;
-    for (const wd of words) {
-      const test = line ? `${line} ${wd}` : wd;
-      if (c.measureText(test).width > w - 50 && line) { c.fillText(line, w / 2, y); y += 32; line = wd; } else line = test;
-    }
-    if (line) c.fillText(line, w / 2, y);
+    c.fillStyle = '#2a2a2a';
+    const { lines, lh } = fitText(c, text, CARD_TEXT.w, CARD_TEXT.h, CARD_TEXT);
+    lines.forEach((l, i) => c.fillText(l, w / 2, CARD_TEXT.top + CARD_TEXT.h / 2 + (i - (lines.length - 1) / 2) * lh));
     c.strokeStyle = st.color; c.lineWidth = 6; roundRect(c, 8, 8, w - 16, h - 16, 16); c.stroke();
   });
 }

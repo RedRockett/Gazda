@@ -8,10 +8,12 @@ import { LAW_BY_KEY, lawText } from '/shared/laws.js';
 import { tileGeom } from './scene.js';
 import { sfx } from './sfx.js';
 import { tr } from './i18n.js';
+import { animScale } from '/shared/tempo.js';
 
 const FONT = '"Oswald", "Arial Narrow", Arial, sans-serif';
 const BODY = '"Inter", Arial, sans-serif';
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms * (window.__animScale || 1)));
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms * animScale()));
 const ease = (t) => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
 const easeOutBack = (t) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * (t - 1) ** 3 + c1 * (t - 1) ** 2; };
 const din = (n) => `${Math.round(n).toLocaleString('sr-RS')} din`;
@@ -405,10 +407,10 @@ export async function rent(s, e) {
       cheer(s, e.to);
     },
   });
-  await sleep(700);
+  await sleep(550);
   b.close();
   s.focusOn?.(null);
-  await sleep(250);
+  await sleep(100);
 }
 
 // Generic payment: notes fly between a player and the bank / pot / another player.
@@ -564,6 +566,7 @@ export function dusk(s, ms, depth) {
     s.scene.environmentIntensity = base.env * (1 - k * 0.8) + base.env * 1.2 * fl;
   }).then(() => {
     if (s.duskJob !== job) return;
+    s.duskJob = null; // daylight.js may move the lights again
     env.sun.intensity = base.sun; if (env.hemi) env.hemi.intensity = base.hemi; s.scene.environmentIntensity = base.env;
   });
 }
@@ -662,7 +665,7 @@ export async function lawResult(s, e) {
     s.city?.kulaFlash?.(color, 3);
     confetti(s, new THREE.Vector3(0, BOARD_Y + 1.6, 0.3), [color, '#ffffff', '#f2c14e'], { n: 60, power: 1.6, dur: 1800 });
   }
-  await sleep(2200);
+  await wait(2200 * animScale('read'));
   b.close();
 }
 

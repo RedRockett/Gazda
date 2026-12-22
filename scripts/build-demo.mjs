@@ -16,13 +16,18 @@ const copy = (from, to = from) => {
   fs.mkdirSync(path.dirname(path.join(out, to)), { recursive: true });
   fs.copyFileSync(path.join(root, from), path.join(out, to));
 };
-for (const f of ['main.js', 'scene.js', 'world.js', 'scenery.js', 'dice.js', 'icons.js', 'friends.js', 'closeup.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'ui-icons.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
+for (const f of ['main.js', 'scene.js', 'pieces.js', 'streetlife.js', 'world.js', 'scenery.js', 'dice.js', 'icons.js', 'friends.js', 'closeup.js', 'afterlife.js', 'cinema.js', 'daylight.js', 'music.js', 'fx.js', 'sfx.js', 'backdrop.js', 'ui-icons.js', 'endgame.js', 'i18n.js', 'i18n-sr.js', 'style.css']) copy(`public/${f}`, f);
 copy('shared/board.js');
 copy('shared/laws.js');
+copy('shared/tempo.js');
 copy('game/engine.js');
+copy('game/afterlife.js');
+copy('game/report.js');
+copy('game/clock.js');
 copy('demo/fake-io.js');
 copy('demo/crypto-shim.js');
 copy('game/bots.js');
+copy('game/dealer.js');
 
 let html = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
 html = html.replace(/href="\/vendor\/fonts\/(\w+)\/(\d+)\.css"/g, (_, fam, w) => `href="${cdn}/@fontsource/${fam}@5/${w}.css"`);
@@ -38,6 +43,7 @@ html = html.replace(/<script type="importmap">[\s\S]*?<\/script>/, `<script type
         "three/addons/": "${cdn}/three@${THREE_VERSION}/examples/jsm/",
         "/shared/board.js": "./shared/board.js",
         "/shared/laws.js": "./shared/laws.js",
+        "/shared/tempo.js": "./shared/tempo.js",
         "crypto": "./demo/crypto-shim.js"
       }
     }

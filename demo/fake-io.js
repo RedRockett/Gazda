@@ -1,7 +1,7 @@
 // Single-player demo: runs the real rules engine inside the browser instead of on a server,
 // and plays two computer opponents. It pretends to be the Socket.IO client that main.js expects.
 import { Game } from '../game/engine.js';
-import { botStep } from '../game/bots.js';
+import { botTick } from '../game/bots.js';
 
 window.GAZDA_DEMO = true;
 let game = null;
@@ -23,6 +23,7 @@ class FakeSocket {
     if (ev === 'create') {
       game?.dispose();
       game = new Game('DEMO', (state, events) => this.fire('state', { state: structuredClone(state), events }));
+      game.onReact = (r) => this.fire('react', r);
       const { player, error } = game.addPlayer(p.name);
       if (error) return cb({ error });
       human = player;
@@ -45,6 +46,6 @@ window.io = () => new FakeSocket();
 // ---------- computer players (same logic as the server's) ----------
 const busy = () => {
   const overlay = document.getElementById('dice-overlay');
-  return (window.__scene?.animating > 0) || (overlay && !overlay.hidden);
+  return (window.__scene?.animating > 0) || window.__scene?.cinema?.kind === 'intro' || (overlay && !overlay.hidden);
 };
-setInterval(() => { if (game && !busy()) botStep(game); }, 900);
+setInterval(() => { if (game && !busy()) botTick(game); }, 100);

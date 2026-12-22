@@ -92,6 +92,8 @@ Other hosts that run Node.js with WebSockets also work, such as Railway, Fly.io 
 | Free Parking jackpot | On / Off | Taxes, fines and bail go into a pot. Landing on Parking wins it |
 | Land on START | 200 / 400 | 400: landing exactly on START pays double |
 | Nomicopoly ⭐ | On (default) / Off | Recommended. Players change the rules during the game by voting on new laws (see below) |
+| Game speed | Normal / Fast | Fast: quicker dice, walking and computer players, 10-second auctions and 20-second votes. Everyone in the room sees the same speed |
+| Game length | No limit / 30 / **60** / 90 minutes | 60 is the default. When time is up, the round is played to its end and the player with the highest net worth wins. The clock stops while nobody is connected |
 | Turn timer | Off / 30s / 60s / 90s | When time runs out, the game rolls, passes or ends the turn for that player |
 
 6. Empty seats can be filled with **🤖 Add computer player**.
@@ -176,14 +178,16 @@ Your friend code and friend list are kept in your browser. If you use another br
 | Step | What happens |
 |---|---|
 | Your turn | Click **Roll dice**. Everyone sees the dice thrown on a felt tray, then your piece walks clockwise from START, as the arrow shows. |
-| Unowned property | **Buy** it, or **Send to auction**. In an auction everyone can bid, and it ends 7 seconds after the last bid. |
+| Unowned property | **Buy** it, or **Send to auction**. In an auction everyone can bid, and it ends 7 seconds after the last bid (5 in a Fast game), or 3 seconds after everybody else has pressed **I'm out**. |
 | Owned property | You automatically pay rent to the owner. Mortgaged properties charge no rent. |
 | Doubles | You roll again. Three doubles in a row sends you to jail. |
-| Jail | Roll doubles, pay 50 din, or use a "Get out of jail free" card. After 3 failed tries you pay the 50 din and move. |
+| Jail | Roll doubles, pay 50 din, or use a jail pass card. After 3 failed tries you pay the 50 din and move. |
 | Building | Own a full colour set, then use **My properties → + House**. A 5th building is a hotel. |
 | Short on money | Your balance can go negative. Sell buildings or mortgage property to get back above zero, or declare bankruptcy. |
 | Trading | Click **🤝 Trade**, pick properties and money on both sides, and send the offer. |
 | Winning | The last player who isn't bankrupt wins. |
+| Out, but still here | A bankrupt player can stay and back one player as the winner (once, no money, revealed at the end). In Nomicopoly all bankrupt players together count as one extra vote; a tie or no votes adds nothing. |
+| Quick reactions | Anyone can send one of 8 emoji that float over the board. Settings can hide them. |
 
 Other controls:
 
@@ -232,6 +236,7 @@ Other controls:
 | Change the 3D Belgrade in the middle, the table or the terrace | `public/world.js` |
 | Change buttons, panels or colours | `public/main.js` and `public/style.css` |
 | Change match options or their choices | `DEFAULT_SETTINGS` and `SETTING_CHOICES` in `game/engine.js` |
+| Rewrite the cards | `shared/board.js` (English text and effect) and `public/i18n-sr.js` (Serbian). `node test/cards.js` checks both |
 | Change how computer players play | `game/bots.js` |
 
 After changing anything, stop the server with `Ctrl + C` and run `npm start` again.
@@ -249,9 +254,11 @@ server-static.js   sends the page's files compressed, with versioned addresses f
 game/engine.js     all game rules (the server is the referee; browsers can't cheat)
 shared/board.js    board, prices, rents, cards, used by both server and browser
 public/index.html  page layout
+game/afterlife.js  after losing: backing a winner, the people's vote; quick reactions
 game/bots.js       computer players (including how they vote in Nomicopoly)
 shared/laws.js     the Nomicopoly rulebook: every law, its choices and its starting value
 public/main.js     lobby, match options, chat, buttons, panels, trading, auctions
+public/afterlife.js  panel for players who are out, people's vote, quick reactions
 public/friends.js  friend codes, requests, online status, invites
 public/scene.js    3D board, tokens, dice, houses, card animation (Three.js)
 public/world.js    3D miniature Belgrade, wooden table, terrace, card decks, lighting
@@ -268,8 +275,15 @@ GAZDA is an original game. It uses no Monopoly names, artwork or logos. The gene
 
 ## New in this version
 
+- **Every game has an ending**: when only computer players are left, the game ends at once and the richest one wins. The host can also end it: ☰ Menu → **End game now**. **Game length** (match option) is 60 minutes by default. Every ending shows the ranking, a wealth chart, awards and **Play again**. Code: `game/clock.js`, `game/report.js`, `public/endgame.js`.
+- **Quicker games**: computer players trade to complete sets and build sooner, auctions have an **I'm out** button, and the new **Game speed** option has a Fast setting.
+- **New pieces, houses and hotels**: enamel pieces in each player's colour, streets framed in their owner's colour, gold trim on a full set. Code: `public/pieces.js`, `public/streetlife.js`.
+- **Camera and light**: an opening sweep around the table, quiet scenery shots while others play, and day turning to evening in Terrace, Winter, Beach and Village. Both can be switched off in Settings.
+- **Menus match the scene** you play in.
+- **Original Šansa and Opštinska kasa cards** (22 in each deck), quick 😀 reactions, and things to do after going bankrupt: back a winner and vote with "the people".
 - **Home page and lobby redesign**: an illustrated Belgrade skyline at sunset (Genex, Ušće, Kula with LED rings, Hram Svetog Save, Avala, Kalemegdan, river and bridge) with dice, coins, houses and banknotes drifting past. Match options are grouped into sections, with picture tiles for scenes and bot levels. Player rows show each player's colour. The ☰ Menu is now a tile grid.
 - **Table & scene** (match option): Terrace, Kafana night (string lights and stars), Winter (falling snow), Sunset beach, Casino (green felt, wall lamps).
+- **Computer players trade** with each other and now and then with you (at most one offer to you every few rounds, fewer if you say no, and never the same offer twice). Prices are judged in `game/dealer.js`. All waiting times are in `shared/tempo.js`.
 - **Computer players** difficulty (match option):
   - Easy: cautious and makes mistakes.
   - Normal.

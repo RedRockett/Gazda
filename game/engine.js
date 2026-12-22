@@ -5,7 +5,12 @@ import {
   RULES, TILES, GROUPS, GROUP_TILES, STATIONS, UTILITIES, OWNABLE, JAIL_INDEX,
   CHANCE, CHEST, PLAYER_COLORS, PLAYER_TOKENS, mortgageValue, unmortgageCost,
 } from '../shared/board.js';
-import { LAWS, LAW_BY_KEY, startingLaws, lawText, votesRequired, VOTE_SECONDS } from '../shared/laws.js';
+import { LAWS, LAW_BY_KEY, startingLaws, lawText } from '../shared/laws.js';
+import { tempo, eventMs, LAST_CALL_MS } from '../shared/tempo.js';
+import { offerAnswered } from './dealer.js';
+import { tally, settled, canStillVote, backError, backingResult, reactError } from './afterlife.js';
+import { MatchStats, ranking } from './report.js';
+import { MatchClock } from './clock.js';
 
 const shuffle = (arr) => {
   for (let i = arr.length - 1; i > 0; i--) {
@@ -20,7 +25,7 @@ const isAmount = (n) => Number.isInteger(n) && n >= 0 && n <= 1e7;
 const money = (n) => `${n} ${RULES.currency}`;
 
 // Match options the host can change in the lobby.
-export const DEFAULT_SETTINGS = { startMoney: 1500, maxPlayers: 6, auctions: true, freeParking: false, doubleGo: false, turnTimer: 0, nomic: true, botLevel: 'normal', scene: 'terrace' };
+export const DEFAULT_SETTINGS = { startMoney: 1500, maxPlayers: 6, auctions: true, freeParking: false, doubleGo: false, turnTimer: 0, nomic: true, botLevel: 'normal', speed: 'normal', gameLength: 60, scene: 'terrace' };
 export const SETTING_CHOICES = {
   startMoney: [1000, 1500, 2000, 2500],
   maxPlayers: [2, 3, 4, 5, 6],
@@ -29,8 +34,10 @@ export const SETTING_CHOICES = {
   doubleGo: [true, false],
   nomic: [true, false],
   botLevel: ['easy', 'normal', 'hard'],
+  speed: ['normal', 'fast'],
   scene: ['terrace', 'kafana', 'winter', 'beach', 'casino', 'splav', 'selo', 'rooftop'],
   turnTimer: [0, 30, 60, 90],
+  gameLength: [0, 30, 60, 90], // minutes; 0 = no limit
 };
 const BOT_NAMES = ['Jelena', 'Nikola', 'Milica', 'Stefan', 'Ivana', 'Luka', 'Teodora', 'Vuk'];
 
@@ -38,9 +45,12 @@ export class Game {
   constructor(code, onFlush, opts = {}) {
     this.code = code;
     this.onFlush = onFlush || (() => {});
-    this.auctionMs = opts.auctionMs ?? 15000;
-    this.auctionExtendMs = opts.auctionExtendMs ?? 7000;
+    this.fixed = { auction: opts.auctionMs, extend: opts.auctionExtendMs, vote: opts.voteMs, people: opts.peopleMs }; // for tests
     this.awayMs = opts.awayMs ?? 60000; // how long a disconnected player has before a computer plays for them
+    this.minuteMs = opts.minuteMs ?? 60000; // the tests use a shorter minute
+    this.clock = null; // MatchClock when the game has a time limit
+    this.stats = null; // MatchStats of the running game
+    this.report = null; // final ranking, wealth chart and awards, once the game has ended
     this.status = 'lobby'; // lobby | playing | ended
     this.players = [];
     this.hostId = null;
@@ -67,19 +77,23 @@ export class Game {
     this.laws = startingLaws(this.settings);
     this.vote = null; this.voteTimer = null; this.voteSeq = 0; this.lawLog = [];
     this.military = null; // THE MILITARY token (Room and Board Act): { pos }
-    this.voteMs = opts.voteMs ?? VOTE_SECONDS * 1000;
+    this.onReact = () => {}; // quick reactions go out on their own, without a copy of the whole game
     this.pot = 0; // Free Parking jackpot
     this.chat = [];
     this.chatSeq = 0;
     this.turnSerial = 0;
+    this.round = 1; // goes up once every player has had a turn
     this.turnTimer = null;
     this.turnDeadline = null;
     this.timerKey = null;
     this.lastDiceAt = 0;
-    this.lastAnimAt = 0; // last dice/move event, so server bots wait for animations
+    this.lastAnimAt = 0; // last dice/move event
+    this.animUntil = 0;  // when the browsers will have played everything sent so far; computer players wait for it
   }
 
   // ---------- helpers ----------
+  // the clocks depend on the game speed
+  clockMs(name) { return this.fixed[name] ?? tempo(this.settings.speed)[name]; }
   player(id) { return this.players.find((p) => p.id === id); }
   playerBySecret(secret) { return this.players.find((p) => p.secret === secret); }
   active() { return this.players.filter((p) => !p.bankrupt); }
@@ -94,10 +108,13 @@ export class Game {
     if (ev.type === 'dice' || ev.type === 'move') this.lastAnimAt = Date.now();
     // big moments play a longer animation: give computer players a moment longer before they act
     if (['buy', 'bankrupt', 'jackpot', 'law'].includes(ev.type) || (ev.type === 'money' && ['rent', 'tax'].includes(ev.reason))) this.lastAnimAt = Date.now() + 1800;
+    this.animUntil = Math.max(this.animUntil, Date.now()) + eventMs(ev, this.settings.speed);
+    this.stats?.event(ev);
     this.events.push(ev);
   }
   flush() {
     this.updateTurnTimer();
+    this.updateClock();
     const ev = this.events;
     this.events = [];
     this.lastActivity = Date.now();
@@ -119,16 +136,17 @@ export class Game {
       players: this.players.map((p) => ({
         id: p.id, name: p.name, color: p.color, token: p.token, money: p.money, pos: p.pos,
         inJail: p.inJail, jailTurns: p.jailTurns, jailCards: p.jailCards.length,
-        bankrupt: p.bankrupt, connected: p.connected, ready: !!p.ready, bot: !!p.bot, away: this.isAway(p),
+        bankrupt: p.bankrupt, connected: p.connected, ready: !!p.ready, bot: !!p.bot, away: this.isAway(p), backed: p.backed || null,
       })),
       settings: this.settings,
       laws: this.laws,
       military: this.military,
+      round: this.round,
       lawLog: this.lawLog.slice(-30),
       vote: this.vote && {
         id: this.vote.id, pid: this.vote.pid, law: this.vote.law, act: this.vote.act, from: this.vote.from, to: this.vote.to,
-        votes: this.vote.votes, needed: this.voteNeeded(), voters: this.active().length,
-        remainingMs: Math.max(0, this.vote.endsAt - Date.now()),
+        votes: this.vote.votes, ...this.voteTotals(),
+        remainingMs: Math.max(0, this.vote.endsAt - Date.now()), totalMs: this.clockMs('vote'),
       },
       pot: this.pot,
       chat: this.chat.slice(-40),
@@ -145,12 +163,14 @@ export class Game {
       },
       auction: this.auction && {
         tile: this.auction.tile, bid: this.auction.bid, bidderId: this.auction.bidderId,
-        remainingMs: Math.max(0, this.auction.endsAt - Date.now()),
+        remainingMs: Math.max(0, this.auction.endsAt - Date.now()), totalMs: this.clockMs('auction'), out: Object.keys(this.auction.out),
       },
       trade: this.trade,
       winnerId: this.winnerId,
       lastDice: this.lastDice,
       log: this.log.slice(-40),
+      clock: this.clock && this.clock.state(),
+      ...(this.status === 'ended' && { report: this.report }),
     };
   }
 
@@ -235,6 +255,7 @@ export class Game {
     const p = this.player(pid);
     if (!p) return 'You are not in this game.';
     if (!a || typeof a.type !== 'string') return 'Bad request.';
+    if (a.type === 'react') return this.react(p, a.r);
     let err = null;
     try {
       switch (a.type) {
@@ -243,17 +264,20 @@ export class Game {
         case 'kick': err = this.kick(p, a.target); break;
         case 'choose': err = this.choose(p, a); break;
         case 'restart': err = this.restart(p); break;
+        case 'endGame': err = this.endGame(p); break;
         case 'settings': err = this.changeSettings(p, a.settings); break;
         case 'ready': err = this.setReady(p, a.ready); break;
         case 'addBot': err = this.addBot(p); break;
         case 'chat': err = this.say(p, a.text); break;
         case 'propose': err = this.propose(p, a.law, a.value); break;
         case 'vote': err = this.castVote(p, a.yes); break;
+        case 'back': err = this.back(p, a.target); break;
         case 'move': err = this.chooseMove(p, a.option); break;
         case 'roll': err = this.roll(p); break;
         case 'buy': err = this.buy(p); break;
         case 'decline': err = this.decline(p); break;
         case 'bid': err = this.bid(p, a.amount); break;
+        case 'passBid': err = this.passBid(p); break;
         case 'endTurn': err = this.endTurn(p); break;
         case 'payBail': err = this.payBail(p); break;
         case 'useCard': err = this.useJailCard(p); break;
@@ -287,7 +311,9 @@ export class Game {
     }
     for (const q of this.players) q.money = this.settings.startMoney;
     this.resetLaws();
-    this.status = 'playing';
+    this.status = 'playing'; this.round = 1;
+    this.beginMatch();
+    this.animUntil = Date.now() + 6000; this.lastAnimAt = Date.now() + 2500; // computer players wait for the opening camera sweep
     this.turnSerial++;
     this.turn = { idx: 0, phase: 'roll', doubles: 0, again: false, pending: null };
     this.addLog('The game has started! Good luck.');
@@ -400,6 +426,55 @@ export class Game {
     this.flush();
   }
 
+  // ---------- game length and the end of the game ----------
+  // A new game (or a restart) begins: fresh clock, fresh statistics
+  beginMatch() {
+    this.clock?.stop();
+    const L = this.settings.gameLength;
+    this.clock = L ? new MatchClock(L, this.minuteMs, (mark) => this.onClock(mark)) : null;
+    this.report = null;
+    this.stats = new MatchStats(this);
+  }
+
+  updateClock() { this.clock?.run(this.status === 'playing' && this.players.some((q) => !q.bot && q.connected)); }
+
+  onClock(mark) {
+    if (this.status !== 'playing') return;
+    this.addLog(mark === 'last'
+      ? '⏱ Last round! When everyone has had their turn, the richest player wins.'
+      : '⏱ 5 minutes left!');
+    this.emit({ type: 'clock', mark });
+    this.flush();
+  }
+
+  richest() { return this.player(ranking(this)[0].id); }
+
+  // The host stops the game now, whatever is going on: the richest player wins. A bankrupt host can too.
+  endGame(p) {
+    if (p.id !== this.hostId) return 'Only the host can end the game.';
+    if (this.status !== 'playing') return 'No game is running.';
+    this.addLog(`${p.name} (host) ended the game.`);
+    this.finish(this.richest(), 'host');
+    return null;
+  }
+
+  // The one way a game ends. reason: 'last' (only one player left), 'time' (the clock ran out),
+  // 'bots' (every person is out, only computer players are left) or 'host' (the host ended it).
+  finish(winner, reason) {
+    clearTimeout(this.auctionTimer); clearTimeout(this.voteTimer);
+    this.auction = null; this.vote = null; this.trade = null;
+    this.status = 'ended';
+    this.winnerId = winner?.id ?? null;
+    this.clock?.stop(); this.clearTurnTimer();
+    this.report = this.stats?.report(reason, reason === 'time') ?? null;
+    if (!winner) return;
+    if (reason === 'bots') this.addLog('Only computer players are left, so the game ends here.');
+    if (reason !== 'last') this.addLog(`${reason === 'time' ? '⏱ Time is up! ' : ''}${winner.name} is the richest with ${money(this.report.ranking[0].worth)}.`);
+    this.addLog(`🏆 ${winner.name} wins the game — the new GAZDA!`);
+    const called = backingResult(this.players, this.winnerId);
+    if (called) this.addLog(called);
+  }
+
   // Host starts a fresh game with the same players, pieces and colours.
   restart(p) {
     if (p.id !== this.hostId) return 'Only the host can restart the game.';
@@ -410,11 +485,13 @@ export class Game {
     this.decks = { chance: shuffle(CHANCE.map((_, i) => i)), chest: shuffle(CHEST.map((_, i) => i)) };
     this.auction = null; this.trade = null; this.winnerId = null; this.lastDice = [1, 1]; this.pot = 0;
     this.resetLaws();
+    this.round = 1; this.lastAnimAt = Date.now() + 2500; this.animUntil = Date.now() + 6000; this.offerBook = null; this.botLaws = null;
     this.turnSerial++;
     for (const q of this.players) {
-      Object.assign(q, { money: this.settings.startMoney, pos: 0, inJail: false, jailTurns: 0, jailCards: [], bankrupt: false, creditor: null });
+      Object.assign(q, { money: this.settings.startMoney, pos: 0, inJail: false, jailTurns: 0, jailCards: [], bankrupt: false, creditor: null, backed: null });
     }
     this.status = 'playing';
+    this.beginMatch();
     this.turn = { idx: 0, phase: 'roll', doubles: 0, again: false, pending: null };
     this.log = [];
     this.addLog(`${p.name} (host) restarted the game. Good luck!`);
@@ -578,12 +655,16 @@ export class Game {
       idx = (idx + 1) % this.players.length;
       if (!this.players[idx].bankrupt) break;
     }
-    if (idx <= prevIdx) this.endOfRound(); // everyone has had a turn
-    if (this.status !== 'playing') return;
+    if (idx <= prevIdx) { // everyone has had a turn
+      this.endOfRound();
+      this.stats?.endRound();
+      if (this.clock?.last) { this.finish(this.richest(), 'time'); return; }
+    }
     this.turnSerial++;
     this.turn = { idx, phase: 'roll', doubles: 0, again: false, pending: null };
     this.addLog(`It's ${this.players[idx].name}'s turn.`);
     const income = this.laws.basicIncome, q = this.players[idx];
+    this.stats?.turnStarted(q);
     if (income > 0) {
       q.money += income;
       this.cash('bank', q.id, income, 'law');
@@ -798,7 +879,16 @@ export class Game {
         break;
       case 'jailfree': p.jailCards.push({ deck: deckName, idx }); break;
       case 'back': this.moveBack(p, card.n); break;
+      case 'forward': this.moveBy(p, card.n); break;
       case 'jail': this.sendToJail(p); break;
+      case 'perproperty': {
+        const n = this.owners.filter((o) => o === p.id).length;
+        const amt = Math.round((n * card.amount * this.laws.cardPct) / 100);
+        if (!amt) break;
+        this.addLog(amt > 0 ? `${p.name} collects ${money(amt)} for ${n} propert${n === 1 ? 'y' : 'ies'}.` : `${p.name} pays ${money(-amt)} for ${n} propert${n === 1 ? 'y' : 'ies'}.`);
+        if (amt > 0) { p.money += amt; this.cash('bank', p.id, amt, 'card'); } else this.pay(p, null, -amt, true, { reason: 'card' });
+        break;
+      }
       case 'repairs': {
         let h = 0, ht = 0;
         this.owners.forEach((o, i) => {
@@ -850,7 +940,7 @@ export class Game {
       return null;
     }
     this.turn.phase = 'auction';
-    this.auction = { tile: i, bid: 0, bidderId: null, endsAt: Date.now() + this.auctionMs };
+    this.auction = { tile: i, bid: 0, bidderId: null, out: {}, endsAt: Date.now() + this.clockMs('auction') };
     this.addLog(`${p.name} passed on ${TILES[i].name}. Auction! Anyone can bid.`);
     this.scheduleAuction();
     return null;
@@ -870,11 +960,31 @@ export class Game {
     if (!isAmount(amount)) return 'Enter a whole number.';
     if (amount <= a.bid) return `Your bid must be higher than ${money(a.bid)}.`;
     if (amount > p.money) return `You only have ${money(p.money)}.`;
-    a.bid = amount; a.bidderId = p.id;
-    a.endsAt = Math.max(a.endsAt, Date.now() + this.auctionExtendMs);
+    a.bid = amount; a.bidderId = p.id; delete a.out[p.id];
+    a.endsAt = Math.max(a.endsAt, Date.now() + this.clockMs('extend'));
     this.addLog(`${p.name} bids ${money(amount)}.`);
+    this.lastCall();
     this.scheduleAuction();
     return null;
+  }
+
+  // "I'm out": a player who won't bid any more (they can still change their mind until the hammer falls)
+  passBid(p) {
+    const a = this.auction;
+    if (!a) return 'There is no auction running.';
+    if (p.bankrupt) return 'You are out of the game.';
+    if (a.bidderId === p.id) return 'You have the highest bid.';
+    a.out[p.id] = true;
+    this.lastCall();
+    this.scheduleAuction();
+    return null;
+  }
+
+  // Nobody left who could or wants to outbid the leader: no need to wait for the whole clock
+  lastCall() {
+    const a = this.auction;
+    if (this.active().some((q) => q.id !== a.bidderId && !a.out[q.id] && q.money > a.bid)) return;
+    a.endsAt = Math.min(a.endsAt, Date.now() + (a.bidderId ? LAST_CALL_MS : 900));
   }
 
   finishAuction() {
@@ -915,10 +1025,10 @@ export class Game {
     if (!p.inJail) return 'You are not in jail.';
     if (this.turn.phase !== 'roll') return 'Use the card before rolling.';
     const c = p.jailCards.pop();
-    if (!c) return 'You have no “Get out of jail free” card.';
+    if (!c) return 'You have no jail pass.';
     this.decks[c.deck].push(c.idx);
     p.inJail = false; p.jailTurns = 0;
-    this.addLog(`${p.name} used a “Get out of jail free” card.`);
+    this.addLog(`${p.name} used a jail pass.`);
     return null;
   }
 
@@ -1031,7 +1141,7 @@ export class Game {
     const e = this.validTradeSide(p, give) || this.validTradeSide(other, get);
     if (e) return e;
     if (!give.money && !get.money && !give.props.length && !get.props.length) return 'The trade is empty.';
-    this.trade = { from: p.id, to: other.id, give, get };
+    this.trade = { from: p.id, to: other.id, give, get }; this.tradeSerial = this.turnSerial;
     this.addLog(`${p.name} offered a trade to ${other.name}.`);
     return null;
   }
@@ -1041,6 +1151,7 @@ export class Game {
     if (!tr || tr.to !== p.id) return 'There is no trade waiting for you.';
     const from = this.player(tr.from);
     this.trade = null;
+    if (from.bot) offerAnswered(this, tr, accept);
     if (!accept) { this.addLog(`${p.name} declined ${from.name}'s trade.`); return null; }
     const e = this.validTradeSide(from, tr.give) || this.validTradeSide(p, tr.get);
     if (e) { this.addLog('Trade cancelled — something changed since it was offered.'); return e; }
@@ -1049,12 +1160,15 @@ export class Game {
     for (const i of tr.give.props) this.owners[i] = p.id;
     for (const i of tr.get.props) this.owners[i] = from.id;
     this.addLog(`${p.name} accepted the trade with ${from.name}.`);
-    this.emit({ type: 'trade' });
+    const list = (side) => [...side.props.map((i) => TILES[i].name), ...(side.money ? [money(side.money)] : [])].join(', ') || '—';
+    this.addLog(`🤝 ${from.name} gets ${list(tr.get)} · ${p.name} gets ${list(tr.give)}`);
+    this.emit({ type: 'trade', from: from.id, to: p.id, give: tr.give, get: tr.get });
     return null;
   }
 
   cancelTrade(p) {
     if (!this.trade || this.trade.from !== p.id) return 'You have no open trade offer.';
+    if (p.bot) offerAnswered(this, this.trade, false);
     this.trade = null;
     this.addLog(`${p.name} withdrew their trade offer.`);
     return null;
@@ -1092,7 +1206,7 @@ export class Game {
     this.emit({ type: 'bankrupt', pid: p.id });
     if (this.vote) {
       if (this.vote.pid === p.id) { clearTimeout(this.voteTimer); this.vote = null; this.addLog(`The vote is cancelled: ${p.name} is out of the game.`); }
-      else this.checkVote();
+      else { delete this.vote.votes[p.id]; this.checkVote(); } // from now on they vote with the people
     }
 
     if (this.trade && (this.trade.from === p.id || this.trade.to === p.id)) this.trade = null;
@@ -1100,20 +1214,19 @@ export class Game {
 
     const left = this.active();
     if (left.length <= 1) {
-      clearTimeout(this.auctionTimer);
-      this.auction = null;
-      this.status = 'ended';
-      this.winnerId = left[0]?.id ?? null;
-      if (left[0]) this.addLog(`🏆 ${left[0].name} wins the game — the new GAZDA!`);
+      this.finish(left[0], 'last');
       return;
     }
+    // every person is out: don't let the computers play on by themselves (someone who is away is still a person)
+    if (!left.some((q) => !q.bot)) { this.finish(this.richest(), 'bots'); return; }
     if (this.current() === p && !this.auction) this.advanceTurn();
   }
 
-  dispose() { for (const p of this.players) clearTimeout(p.awayTimer); clearTimeout(this.auctionTimer); clearTimeout(this.voteTimer); this.clearTurnTimer(); }
+  dispose() { for (const p of this.players) clearTimeout(p.awayTimer); clearTimeout(this.auctionTimer); clearTimeout(this.voteTimer); this.clearTurnTimer(); this.clock?.stop(); }
 
   // Things that happen once every player has had a turn
   endOfRound() {
+    this.round++;
     // Property tax
     if (this.laws.propertyTax > 0) {
       for (const q of this.active()) {
@@ -1169,7 +1282,27 @@ export class Game {
     }
   }
 
-  voteNeeded() { return votesRequired(this.laws.votesNeeded, this.active().length); }
+  // ---------- after losing, and quick reactions (rules in afterlife.js) ----------
+  back(p, target) {
+    const e = backError(this, p, target); if (e) return e;
+    p.backed = target;
+    this.addLog(`🎖️ ${p.name} is backing ${this.player(target).name} to win.`);
+    return null;
+  }
+  react(p, r) {
+    if (this.status === 'lobby') return 'The game is not running.';
+    const e = reactError(p, r); if (e) return e;
+    this.lastActivity = Date.now();
+    this.onReact({ pid: p.id, r });
+    return null;
+  }
+
+  // The count so far, with the people's vote (all bankrupt players = one voter)
+  voteTally() { return tally(this.laws.votesNeeded, this.active(), this.vote.votes, this.vote.people); }
+  voteTotals() {
+    const { yes, no, undecided, needed, voters, people } = this.voteTally();
+    return { yes, no: no - undecided, needed, voters, people: { ...people, votes: this.vote.people } };
+  }
 
   propose(p, key, value) {
     if (!this.settings.nomic) return 'Nomicopoly mode is off for this game.';
@@ -1183,23 +1316,28 @@ export class Game {
     if (!law || !law.choices.includes(value)) return 'That law or value does not exist.';
     if (!law.act && this.laws[key] === value) return 'That is already the law.';
     this.turn.proposed = true;
-    this.vote = { id: ++this.voteSeq, pid: p.id, law: key, act: !!law.act, from: law.act ? null : this.laws[key], to: value, votes: { [p.id]: true }, endsAt: Date.now() + this.voteMs };
+    this.vote = { id: ++this.voteSeq, pid: p.id, law: key, act: !!law.act, from: law.act ? null : this.laws[key], to: value, votes: { [p.id]: true }, people: {}, endsAt: Date.now() + this.clockMs('vote') };
     this.addLog(law.act
       ? `⚖️ ${p.name} proposes ${law.name}: ${lawText(key, value)}. Everyone votes!`
       : `⚖️ ${p.name} proposes a new law — ${law.name}: ${lawText(key, this.laws[key])} → ${lawText(key, value)}. Everyone votes!`);
     this.emit({ type: 'proposal', pid: p.id, law: key, from: this.vote.from, to: value });
-    const id = this.vote.id;
-    clearTimeout(this.voteTimer);
-    this.voteTimer = setTimeout(() => { if (this.vote?.id === id) { this.resolveVote(); this.flush(); } }, this.voteMs);
+    this.armVoteTimer(this.clockMs('vote'));
     this.checkVote();
     return null;
   }
 
+  armVoteTimer(ms) {
+    const id = this.vote.id;
+    clearTimeout(this.voteTimer);
+    this.voteTimer = setTimeout(() => { if (this.vote?.id === id) { this.resolveVote(); this.flush(); } }, ms);
+  }
+
   castVote(p, yes) {
-    if (!this.vote) return 'There is nothing to vote on.';
-    if (p.bankrupt) return 'Bankrupt players cannot vote.';
-    if (p.id in this.vote.votes) return 'You have already voted.';
-    this.vote.votes[p.id] = !!yes;
+    const v = this.vote;
+    if (!v) return 'There is nothing to vote on.';
+    const box = p.bankrupt ? v.people : v.votes; // bankrupt players vote together, as the people
+    if (Object.hasOwn(box, p.id)) return 'You have already voted.';
+    box[p.id] = p.bankrupt ? yes === true : !!yes;
     this.checkVote();
     return null;
   }
@@ -1207,22 +1345,24 @@ export class Game {
   // Close the vote early once the result can no longer change.
   checkVote() {
     const v = this.vote; if (!v) return;
-    const voters = this.active();
-    const yes = voters.filter((q) => v.votes[q.id] === true).length;
-    const undecided = voters.filter((q) => !(q.id in v.votes)).length;
-    const need = this.voteNeeded();
-    if (yes >= need || yes + undecided < need || undecided === 0) this.resolveVote();
+    const waiting = canStillVote(this.players, v.people).length;
+    if (settled(this.laws.votesNeeded, this.active(), v.votes, v.people, waiting)) return this.resolveVote();
+    // Only the people are left: they get a few seconds, never the whole clock
+    if (!v.lastCall && this.active().every((q) => q.id in v.votes)) {
+      v.lastCall = true;
+      const ms = Math.min(this.clockMs('people'), Math.max(0, v.endsAt - Date.now()));
+      v.endsAt = Date.now() + ms;
+      this.armVoteTimer(ms);
+    }
   }
 
   resolveVote() {
     const v = this.vote; if (!v) return;
+    const { yes, no, needed: need, passed, people } = this.voteTally(); // an active player who didn't vote counts as no
     clearTimeout(this.voteTimer);
     this.vote = null;
-    const voters = this.active();
-    const yes = voters.filter((q) => v.votes[q.id] === true).length;
-    const no = voters.length - yes; // not voting counts as no
-    const need = votesRequired(this.laws.votesNeeded, voters.length);
-    const passed = yes >= need;
+    if (people.choice) this.addLog(`🗣️ The people are ${people.choice === 'yes' ? 'for' : 'against'} it (${people.yes}–${people.no}).`);
+    else if (people.yes) this.addLog("🗣️ The people's vote is a tie, so it doesn't count.");
     const law = LAW_BY_KEY[v.law], author = this.player(v.pid);
     if (passed) {
       this.lawLog.push({ n: this.lawLog.length + 1, law: v.law, act: !!law.act, from: v.from, to: v.to, pid: v.pid, name: author?.name, yes, no });

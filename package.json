@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node test/fuzz.js && node test/auction.js && node test/away.js && node test/static.js",
+    "test": "node test/fuzz.js && node test/auction.js && node test/away.js && node test/cards.js && node test/afterlife.js && node test/pace.js && node test/static.js && node test/quick.js",
     "build-demo": "node scripts/build-demo.mjs"
   },
   "engines": {

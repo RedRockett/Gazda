@@ -148,13 +148,28 @@ function windowTex(lit = 0.35, night = true) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.NearestFilter;
   return t;
 }
+// By day the towers are pale; this value (0..1, set by daylight.js) fades them to dark towers with lit windows
+export const skylineNight = { value: 0 };
+function towerMaterial(map, nightMap) {
+  const m = new THREE.MeshBasicMaterial({ map, fog: true });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uNight = skylineNight; sh.uniforms.nightMap = { value: nightMap };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uNight; uniform sampler2D nightMap;')
+      .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(nightMap, vMapUv).rgb, uNight);');
+  };
+  m.customProgramCacheKey = () => 'tower-night';
+  return m;
+}
 function skyline(parent, { r0 = 70, r1 = 120, n = 70, base = -5.2, hMin = 6, hMax = 30, night = true, arc = [0, Math.PI * 2] } = {}) {
   const texs = [windowTex(night ? 0.35 : 0.5, night), windowTex(night ? 0.22 : 0.5, night), windowTex(night ? 0.5 : 0.5, night)];
+  const darks = night ? null : [windowTex(0.4, true), windowTex(0.25, true)];
+  darks?.forEach((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; });
   for (let i = 0; i < n; i++) {
     const a = rand(arc[0], arc[1]), r = rand(r0, r1);
     const [x, z] = polar(a, r), h = rand(hMin, hMax) * (Math.random() < 0.12 ? 1.8 : 1), w = rand(4, 9);
     const tex = pick(texs).clone(); tex.needsUpdate = true; tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.repeat.set(Math.max(1, w / 5), Math.max(1, h / 8));
-    const b = box(w, h, w, new THREE.MeshBasicMaterial({ map: tex, fog: true }), x, base + h / 2, z, parent);
+    const b = box(w, h, w, darks ? towerMaterial(tex, darks[i % 2]) : new THREE.MeshBasicMaterial({ map: tex, fog: true }), x, base + h / 2, z, parent);
     b.rotation.y = -a;
   }
 }

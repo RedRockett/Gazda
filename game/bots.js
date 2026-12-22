@@ -2,18 +2,23 @@
 // It also plays, cautiously, for people who have been offline for a while (game.isAway).
 // Used by the server (online rooms with bots) and by the in-browser demo.
 import { TILES, GROUPS, GROUP_TILES } from '../shared/board.js';
-import { LAWS } from '../shared/laws.js';
+import { LAWS, LAW_BY_KEY } from '../shared/laws.js';
+import { tempo } from '../shared/tempo.js';
+import { acceptable, findDeal, offerMade, ownsSetOf } from './dealer.js';
 
 // Difficulty levels (match option "Computer players")
+// deals: chance of looking for a trade each turn   margin/grudge/share: how they judge one (dealer.js)
 const LEVELS = {
-  easy: { buy: 0.55, keep: 250, bid: [0.3, 0.7], setBid: 1.0, blockBid: 0, skipBid: 0.7, reserve: 600, build: 0.3, trade: 0.8, smartMove: false, voteNoise: 0.4, propose: 0.06, bail: 700 },
-  normal: { buy: 1, keep: 120, bid: [0.6, 1.1], setBid: 1.6, blockBid: 0, skipBid: 0.4, reserve: 300, build: 1, trade: 1.15, smartMove: true, voteNoise: 0.15, propose: 0.18, bail: 350 },
-  hard: { buy: 1, keep: 30, bid: [0.95, 1.4], setBid: 2.5, blockBid: 1.7, skipBid: 0.1, reserve: 90, build: 1, trade: 1.35, smartMove: true, voteNoise: 0.05, propose: 0.3, bail: 200 },
+  easy: { buy: 0.55, keep: 250, bid: [0.3, 0.7], setBid: 1.0, blockBid: 0, skipBid: 0.4, reserve: 450, build: 0.35, deals: 0.15, margin: -0.1, grudge: 0, share: 0.6, smartMove: false, voteNoise: 0.4, propose: 0.04, bail: 700 },
+  normal: { buy: 1, keep: 100, bid: [0.6, 1.1], setBid: 1.8, blockBid: 1.1, skipBid: 0.2, reserve: 200, build: 1, deals: 0.6, margin: 0.05, grudge: 0.15, share: 0.45, smartMove: true, voteNoise: 0.15, propose: 0.1, bail: 350 },
+  hard: { buy: 1, keep: 30, bid: [0.9, 1.3], setBid: 2.5, blockBid: 1.7, skipBid: 0.1, reserve: 120, build: 1, deals: 0.7, margin: 0.08, grudge: 0.25, share: 0.45, smartMove: true, voteNoise: 0.05, propose: 0.14, bail: 200 },
   // standing in for a person who is offline: keep their game safe, make no big decisions for them
-  away: { buy: 1, keep: 300, bid: [0, 0], setBid: 0, blockBid: 0, skipBid: 1, reserve: 500, build: 0, trade: 1, smartMove: true, voteNoise: 0, propose: 0, bail: 350 },
+  away: { buy: 1, keep: 300, bid: [0, 0], setBid: 0, blockBid: 0, skipBid: 0, reserve: 500, build: 0, deals: 0, margin: 1e9, grudge: 0, share: 0, smartMove: true, voteNoise: 0, propose: 0, bail: 350 },
 };
 const played = (game, p) => !!p && (!!p.bot || game.isAway(p)); // moved by the computer right now
 const lvl = (game, p = game.current()) => (p && game.isAway(p) ? LEVELS.away : null) || LEVELS[p?.botLevel || game.settings?.botLevel] || LEVELS.normal;
+// long games: from round 20 on (fully by round 45) computer players build, deal and vote for a finish
+const late = (game) => Math.min(1, Math.max(0, ((game.round || 1) - 20) / 25));
 // would this street complete a colour set for some other player?
 const completesForOther = (game, me, i) => TILES[i].type === 'property' &&
   game.active().some((q) => q.id !== me && GROUP_TILES[TILES[i].group].every((x) => x === i || game.owners[x] === q.id));
@@ -21,8 +26,6 @@ const completesForOther = (game, me, i) => TILES[i].type === 'property' &&
 const owned = (game, id) => game.owners.map((o, i) => (o === id ? i : -1)).filter((i) => i >= 0);
 const completesSet = (game, id, i) => TILES[i].type === 'property' &&
   GROUP_TILES[TILES[i].group].every((x) => x === i || game.owners[x] === id);
-const tradeValue = (game, side, receiver) =>
-  side.money + side.props.reduce((s, i) => s + TILES[i].price * (completesSet(game, receiver, i) ? 2.5 : 1), 0);
 
 function raiseMoney(game, p) {
   const mine = owned(game, p.id);
@@ -40,33 +43,43 @@ function raiseMoney(game, p) {
 
 // Nomicopoly: would this law change help this bot? (a rough, self-interested guess)
 function likes(game, p, key, from, to) {
+  const act = !!LAW_BY_KEY[key]?.act;
   const active = game.active();
   const mine = owned(game, p.id).length;
   const avgProps = active.reduce((n, q) => n + owned(game, q.id).length, 0) / Math.max(1, active.length);
   const avgMoney = active.reduce((n, q) => n + q.money, 0) / Math.max(1, active.length);
   const up = typeof to === 'number' ? to > from : to === true;
+  // free money for everybody only keeps weaker rivals alive: the longer the game, the fewer computer players want it
+  const handouts = p.money <= avgMoney * 0.8 && Math.random() < Math.max(0.1, 1 - (game.round || 1) / 25);
   const hasSet = Object.keys(GROUP_TILES).some((g) => game.ownsGroup(p.id, g));
+  // in a long game: laws that move it towards an ending, not laws that keep everybody afloat
+  if (Math.random() < late(game)) switch (key) {
+    case 'rentPct': case 'wealthTax': case 'taxPct': case 'propertyTax': case 'military': return up;
+    case 'goSalary': case 'basicIncome': case 'doublesBonus': case 'tourism': case 'liquidity': case 'debtRelief': case 'buildPct': case 'robinHood': case 'stationFlat': return !act && !up;
+    case 'rentCap': return to === 0 || (from !== 0 && to > from);
+    default: break;
+  }
   switch (key) {
     case 'rentPct': return up === mine >= avgProps;          // landlords like high rents
-    case 'goSalary': return up;
+    case 'goSalary': return up === handouts;
     case 'taxPct': case 'bail': case 'jailTurns': return !up;  // costs: lower is better
     case 'buildPct': return hasSet ? !up : Math.random() < 0.5;
     case 'tripleJail': return !up;
     case 'freeParking': return up === p.money <= avgMoney;   // poorer players like a jackpot
     case 'auctions': return up === p.money >= avgMoney;      // the rich win auctions
-    case 'doubleGo': return up;
+    case 'doubleGo': return up === handouts;
     case 'lawBonus': return Math.random() < 0.5;
     case 'votesNeeded': return to === 'majority';
-    case 'basicIncome': return up === p.money <= avgMoney || (up && Math.random() < 0.5);
+    case 'basicIncome': return up === handouts;
     case 'wealthTax': case 'robinHood': return up === p.money < avgMoney;   // the poor vote to share
     case 'cardPct': return Math.random() < 0.5;
     case 'propertyPct': return up === mine > avgProps;   // owners like high prices, buyers like cheap ones
     case 'landlordJail': return up === mine >= avgProps;
     case 'doublesAgain': return Math.random() < 0.6 ? up : !up;
-    case 'doublesBonus': return up;
+    case 'doublesBonus': return up === handouts;
     case 'jailOpen': return !up;                         // nobody wants to go to jail
     case 'visitFee': return !up;
-    case 'tourism': return up;
+    case 'tourism': return up === handouts;
     case 'stationFlat': return up === (game.owners.filter((o, i) => o === p.id && TILES[i].type === 'station').length < 2);
     case 'buildWithoutSet': return up === (!hasSet && mine > 0);
     case 'rentCap': return (to === 0 || (from !== 0 && to > from)) === mine >= avgProps; // landlords dislike rent control
@@ -77,9 +90,9 @@ function likes(game, p, key, from, to) {
     case 'military': return up === mine < avgProps;
     case 'sunlight': return !up;
     // one-time acts
-    case 'liquidity': return p.money <= avgMoney || Math.random() < 0.6;
+    case 'liquidity': return handouts;
     case 'amnesty': return p.inJail || Math.random() < 0.5;
-    case 'debtRelief': return p.money < 0 || Math.random() < 0.35;
+    case 'debtRelief': return p.money < 0 || Math.random() < 0.15;
     case 'eminentDomain': {
       const myMortgages = owned(game, p.id).filter((i) => game.mortgaged[i]).length;
       return myMortgages === 0 && game.mortgaged.some((m, i) => m && game.owners[i] && game.owners[i] !== p.id);
@@ -104,33 +117,40 @@ export function botStep(game) {
       act(voter.id, { type: 'vote', yes });
       return true;
     }
+    return false; // everything else waits for the result
   }
 
   // any bot in debt fixes that first
   for (const p of bots) if (p.money < 0 && game.current() !== p) { raiseMoney(game, p); return true; }
 
-  // auctions: bid up to a personal limit
+  // auctions: each has a personal limit, and says so when it is out (so nobody waits for the clock)
   if (game.auction) {
     const a = game.auction, t = TILES[a.tile];
+    a.limits ||= {};
+    let did = false;
     for (const p of [...bots].sort(() => Math.random() - 0.5)) {
       const L = lvl(game, p);
-      if (a.bidderId === p.id || Math.random() < L.skipBid) continue;
-      const factor = completesSet(game, p.id, a.tile) ? L.setBid
+      if (a.bidderId === p.id || a.out[p.id]) continue;
+      const mine = completesSet(game, p.id, a.tile);
+      const factor = mine ? L.setBid
         : L.blockBid && completesForOther(game, p.id, a.tile) ? L.blockBid
         : L.bid[0] + Math.random() * (L.bid[1] - L.bid[0]);
-      const limit = Math.min(p.money - (L.keep / 2), Math.round(t.price * factor));
-      const bid = a.bid + (a.bid < 100 ? 10 : 20);
-      if (bid <= limit) { act(p.id, { type: 'bid', amount: bid }); return true; }
+      const limit = a.limits[p.id] ??= Math.min(p.money - (mine ? 0 : L.keep / 2), Math.round(t.price * factor));
+      const step = Math.max(10, Math.round(t.price / 100) * 10); // about a tenth of the price at a time
+      const bid = [step, 10, 1].map((d) => a.bid + d).find((x) => x <= limit);
+      if (!bid) { act(p.id, { type: 'passBid' }); did = true; if (!game.auction) break; continue; }
+      if (Math.random() < L.skipBid) continue; // hesitates
+      act(p.id, { type: 'bid', amount: bid });
+      return true;
     }
-    return false;
+    return did;
   }
 
   // a trade offer sent to a bot: accept only if it's a good deal for the bot
   if (game.trade && played(game, game.player(game.trade.to))) {
     const tr = game.trade;
     if (game.isAway(game.player(tr.to))) { act(tr.to, { type: 'respondTrade', accept: false }); return true; }
-    const gets = tradeValue(game, tr.give, tr.to), gives = tradeValue(game, tr.get, tr.from) * lvl(game, game.player(tr.to)).trade;
-    act(tr.to, { type: 'respondTrade', accept: gets >= gives });
+    act(tr.to, { type: 'respondTrade', accept: acceptable(game, tr, lvl(game, game.player(tr.to))) });
     return true;
   }
 
@@ -138,12 +158,16 @@ export function botStep(game) {
   if (!played(game, p)) return false;
   if (p.money < 0) { raiseMoney(game, p); return true; }
   const t = game.turn;
+  // an offer nobody answered for a whole round is withdrawn politely
+  if (p.bot && game.trade?.from === p.id && game.tradeSerial !== game.turnSerial) { act(p.id, { type: 'cancelTrade' }); return true; }
   // Nomicopoly: now and then a bot proposes a law that would help it
   if (game.settings.nomic && !game.vote && !game.auction && !t.proposed && t.phase === 'roll' && Math.random() < lvl(game).propose) {
     const options = [];
-    for (const law of LAWS) for (const v of law.choices) if ((law.act || v !== game.laws[law.key]) && likes(game, p, law.key, game.laws[law.key], v)) options.push([law.key, v]);
+    const recent = (k, v) => game.turnSerial - (game.botLaws?.get(`${k}:${v}`) ?? -999) > 40; // not the same idea over and over
+    for (const law of LAWS) for (const v of law.choices) if ((law.act || v !== game.laws[law.key]) && recent(law.key, v) && likes(game, p, law.key, game.laws[law.key], v)) options.push([law.key, v]);
     if (options.length) {
       const [law, value] = options[Math.floor(Math.random() * options.length)];
+      (game.botLaws ||= new Map()).set(`${law}:${value}`, game.turnSerial);
       if (act(p.id, { type: 'propose', law, value }) === null) return true;
     }
   }
@@ -185,24 +209,12 @@ export function botStep(game) {
     const want = key || Math.random() < L.buy;
     act(p.id, { type: want && p.money - game.price(t.pending) >= keep ? 'buy' : 'decline' });
   } else if (t.phase === 'done') {
-    // hard bots try to buy the last street they need for a colour set (at most one offer per turn,
-    // and not the same offer to the same player again for a while)
-    if (lvl(game) === LEVELS.hard && !t.tradeTried && !game.trade) {
+    // look for a deal, at most once a turn (dealer.js decides with whom, and keeps offers to people rare)
+    if (!t.tradeTried && !game.trade) {
       t.tradeTried = true;
-      game.botOffers ||= {};
-      for (const [g, tiles] of Object.entries(GROUP_TILES)) {
-        const mine = tiles.filter((i) => game.owners[i] === p.id);
-        const missing = tiles.filter((i) => game.owners[i] !== p.id);
-        if (mine.length < tiles.length - 1 || missing.length !== 1) continue;
-        const i = missing[0], ownerId = game.owners[i];
-        if (!ownerId || game.mortgaged[i] || game.tileHasBuildingsInGroup(i)) continue;
-        const key = `${p.id}:${ownerId}:${i}`;
-        if (game.turnSerial - (game.botOffers[key] ?? -99) < 12) continue;
-        const offer = Math.round(TILES[i].price * 2);
-        if (p.money - offer < 150) continue;
-        game.botOffers[key] = game.turnSerial;
-        if (act(p.id, { type: 'proposeTrade', trade: { to: ownerId, give: { money: offer, props: [] }, get: { money: 0, props: [i] } } }) === null) return true;
-      }
+      const L = lvl(game);
+      const trade = Math.random() < L.deals + (1 - L.deals) * late(game) * (L.deals ? 1 : 0) && findDeal(game, p, L);
+      if (trade && act(p.id, { type: 'proposeTrade', trade }) === null) { offerMade(game, game.trade); return true; }
     }
     const order = owned(game, p.id);
     if (lvl(game) === LEVELS.hard) order.sort((a, b2) => (TILES[a].price || 0) - (TILES[b2].price || 0)); // cheap sets pay back fastest
@@ -210,13 +222,27 @@ export function botStep(game) {
       const tile = TILES[i];
       const L = lvl(game);
       if (tile.type !== 'property' || (!game.laws?.buildWithoutSet && !GROUP_TILES[tile.group].every((x) => game.owners[x] === p.id))) continue;
-      if (!(t.buildOk ??= Math.random() < L.build)) break; // decided once per turn
-      if (p.money > game.houseCost(tile.group) + L.reserve && act(p.id, { type: 'build', tile: i }) === null) return true;
+      if (!(t.buildOk ??= Math.random() < L.build + (L.build ? (1 - L.build) * late(game) : 0))) break; // decided once per turn
+      if (p.money > game.houseCost(tile.group) + L.reserve * (1 - 0.7 * late(game)) && act(p.id, { type: 'build', tile: i }) === null) return true;
     }
     if (!game.isAway(p)) for (const i of owned(game, p.id)) {
-      if (game.mortgaged[i] && p.money > TILES[i].price + 400 && act(p.id, { type: 'unmortgage', tile: i }) === null) return true;
+      if (game.mortgaged[i] && p.money > TILES[i].price + (ownsSetOf(game, p.id, i) ? 150 : 400) && act(p.id, { type: 'unmortgage', tile: i }) === null) return true;
     }
     act(p.id, { type: 'endTurn' });
   } else return false;
   return true;
+}
+
+// When the computer players may move: once everything on screen has finished playing (game.animUntil),
+// and after a short pause to think. Call this often; it returns true if somebody moved.
+export function botTick(game, now = Date.now()) {
+  if (game.status !== 'playing') return false;
+  const think = tempo(game.settings.speed).think;
+  if (game.botSerial !== game.turnSerial) { game.botSerial = game.turnSerial; game.botAt = Math.max(game.botAt || 0, now + think); }
+  if (now < Math.max(game.botAt, (game.animUntil || 0) + think)) return false;
+  const turn = game.turnSerial, vote = !!game.vote, did = botStep(game);
+  // passing the dice on, and votes, need less thought
+  game.botAt = now + (game.turnSerial !== turn || vote ? think / 2 : think);
+  game.botSerial = game.turnSerial;
+  return did;
 }

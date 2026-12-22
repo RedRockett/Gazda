@@ -86,6 +86,8 @@ export function tr(s) {
   let out = s;
   if (Object.hasOwn(SR, s)) out = isCyrillic() ? translit(SR[s]) : SR[s];
   else if (NATIVE.has(s)) out = isCyrillic() ? translit(s) : s;
+  // a list of streets and money ("Niš, Zemun, 120 din")
+  else if (s.includes(', ') && s.split(', ').every((x) => NATIVE.has(x) || /^\d+ din$/.test(x))) out = isCyrillic() ? translit(s) : s;
   else {
     let done = false;
     for (const [re, sr] of PATTERNS) {
