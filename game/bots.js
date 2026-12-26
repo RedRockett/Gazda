@@ -101,6 +101,15 @@ function likes(game, p, key, from, to) {
   }
 }
 
+// People vote first: computer players hold their votes until everyone who is really here has voted,
+// or until the clock is nearly out (so a law never fails just because somebody walked off).
+export const BOTS_VOTE_LAST_MS = 4000;
+export function peopleStillVoting(game, now = Date.now()) {
+  const v = game.vote;
+  return !!v && v.endsAt - now > BOTS_VOTE_LAST_MS
+    && game.players.some((p) => !p.bot && !p.bankrupt && p.connected && !game.isAway(p) && !(p.id in v.votes));
+}
+
 export function botStep(game) {
   if (game.status !== 'playing') return false;
   const bots = game.players.filter((p) => played(game, p) && !p.bankrupt);
@@ -109,6 +118,7 @@ export function botStep(game) {
 
   // Nomicopoly: bots vote on an open proposal (mostly in their own interest, sometimes not)
   if (game.vote) {
+    if (peopleStillVoting(game)) return false;
     const v = game.vote;
     const voter = bots.find((p) => !(p.id in v.votes));
     if (voter) {

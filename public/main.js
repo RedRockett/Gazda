@@ -1056,7 +1056,7 @@ function renderVote() {
     <div class="vote-tally"><span class="yes">Yes ${yes}</span> · <span class="no">No ${no}</span> · needs ${v.needed} of ${v.voters}</div>
     ${afterlife.voteHtml(v)}
     <div class="timer"><div id="vote-bar"></div></div>
-    ${canVote ? `<div class="row"><button class="primary" data-vote="yes">${ic('yes')} Vote yes</button><button data-vote="no">${ic('no')} Vote no</button></div>`
+    ${canVote ? `<div class="row"><button class="primary" data-vote="yes">${ic('yes')} Vote yes</button><button data-vote="no">${ic('no')} Vote no</button></div>${state.players.some((q) => q.bot && !q.bankrupt && !(q.id in v.votes)) ? '<div class="hint">Computer players vote after you.</div>' : ''}`
       : `<div class="hint">${mine === undefined ? 'Waiting for votes…' : `You voted ${mine ? 'yes' : 'no'}. Waiting for the others…`}</div>`}`;
 }
 $('vote').addEventListener('click', (e) => {
@@ -1478,7 +1478,7 @@ function openHelp() {
       <li>Anyone can send a <b>quick reaction</b> with the 😀 button. It floats over the board for everybody. You can hide reactions in Settings.</li></ul>`)}
     ${sec(`${ic('scales')} Nomicopoly`, `<ul>
       <li>${nomic ? 'This game is in <b>Nomicopoly</b> mode.' : 'Turn on <b>Nomicopoly</b> in the lobby\'s Match options to play with it.'} On your turn you may propose one change to the laws (<b>${ic('scales')} Propose a law</b>), or a one-time act like the Liquidity Act.</li>
-      <li>Everyone still playing votes Yes or No within ${tempo(state?.settings?.speed).vote / 1000} seconds; not voting counts as No. It passes with ${esc(lawText('votesNeeded', on('votesNeeded')).toLowerCase())} voting yes, and the proposer earns ${din(on('lawBonus'))}.</li>
+      <li>Everyone still playing votes Yes or No within ${tempo(state?.settings?.speed).vote / 1000} seconds; not voting counts as No. Computer players vote after the people. It passes with ${esc(lawText('votesNeeded', on('votesNeeded')).toLowerCase())} voting yes, and the proposer earns ${din(on('lawBonus'))}.</li>
       <li>Laws cover money (START salary, basic income, wealth tax…), property (prices, rent, Robin Hood rent, rent control…), movement (move backwards, move one die, casus belli, THE MILITARY…), jail and dice, and even how many votes a law needs.</li>
       <li>See every law, its current value and the law book in <b>${ic('scales')} Laws</b>.</li></ul>`)}
     ${sec(`${ic('camera')} Controls`, `<ul>
@@ -1552,7 +1552,7 @@ function openHelpSr() {
       <li>Svako može da pošalje <b>brzu reakciju</b> dugmetom 😀. Ona prolebdi iznad table i svi je vide. Reakcije možeš da sakriješ u Podešavanjima.</li></ul>`)}
     ${sec(`${ic('scales')} Nomicopoly`, `<ul>
       <li>${nomic ? 'Ova igra je u režimu <b>Nomicopoly</b>.' : 'Uključi <b>Nomicopoly</b> u podešavanjima partije pre početka igre.'} Na svom potezu možeš predložiti jednu promenu zakona (<b>${ic('scales')} Predloži zakon</b>) ili jednokratni akt, kao što je Zakon o likvidnosti.</li>
-      <li>Svi glasaju Za ili Protiv u roku od ${tempo(state?.settings?.speed).vote / 1000} sekundi; ko ne glasa, glasao je protiv. Predlog prolazi kad za glasa ${votes}, a predlagač dobija ${din(on('lawBonus'))}.</li>
+      <li>Svi glasaju Za ili Protiv u roku od ${tempo(state?.settings?.speed).vote / 1000} sekundi; ko ne glasa, glasao je protiv. Kompjuterski igrači glasaju posle ljudi. Predlog prolazi kad za glasa ${votes}, a predlagač dobija ${din(on('lawBonus'))}.</li>
       <li>Zakoni pokrivaju novac (plata na STARTU, osnovni prihod, porez na bogatstvo…), imanja (cene, kirije, Robin Hud kirija, kontrola kirija…), kretanje (unazad, jednom kockom, casus belli, VOJSKA…), zatvor i kocke, pa čak i koliko glasova zakon treba.</li>
       <li>Sve zakone, njihove trenutne vrednosti i knjigu zakona vidiš u <b>${ic('scales')} Zakoni</b>.</li></ul>`)}
     ${sec(`${ic('camera')} Kontrole`, `<ul>

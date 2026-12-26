@@ -348,6 +348,7 @@ export const SR = {
 "NEW LAW PROPOSED": "PREDLOŽEN NOVI ZAKON",
 "👍 Yes": "👍 Za",
 "👎 No": "👎 Protiv",
+"Computer players vote after you.": "Kompjuterski igrači glasaju posle tebe.",
 "Waiting for votes…": "Čekamo glasove…",
 "You voted yes. Waiting for the others…": "Glasao si za. Čekamo ostale…",
 "You voted no. Waiting for the others…": "Glasao si protiv. Čekamo ostale…",

@@ -65,7 +65,8 @@ function newGame({ start = true, settings = {} } = {}) {
   ok(!g.trade && g.owners[street] === b.id, 'declines trades, however good');
   ok(g.handle(a.id, { type: 'propose', law: 'goSalary', value: 300 }) === null, 'a law is proposed');
   const vote = g.vote;
-  botStep(g);
+  ok(!botStep(g) && !(b.id in vote.votes), 'the stand-in lets the people who are here vote first');
+  g.vote.endsAt = Date.now() + 3000; botStep(g);
   ok(b.id in vote.votes, 'votes on laws');
   if (g.vote) g.handle(c.id, { type: 'vote', yes: false });
   g.turn.idx = 1; g.turn.phase = 'move';

@@ -153,8 +153,30 @@ function table(level = 'normal') {
 }
 {
   const { tr } = await loadTranslator('sr-cyr');
-  for (const s of ['Game speed', 'Fast', "I'm out", 'Fast: quicker dice, walking, computer players, auctions and votes', '🤝 Luka and Ana made a trade.', '🤝 Luka gets Niš, 120 din · Ana gets Zemun']) ok(tr(s) !== s, `Serbian text for “${s}”`);
+  for (const s of ['Game speed', 'Fast', 'Computer players vote after you.', "I'm out", 'Fast: quicker dice, walking, computer players, auctions and votes', '🤝 Luka and Ana made a trade.', '🤝 Luka gets Niš, 120 din · Ana gets Zemun']) ok(tr(s) !== s, `Serbian text for “${s}”`);
   ok(/Ниш, 120 дин/.test(tr('🤝 Luka gets Niš, 120 din · Ana gets Zemun')), 'streets in Cyrillic');
+}
+// People vote before the computer players
+{
+  const g = new Game('T', () => {}, { voteMs: 30000, peopleMs: 1e9 });
+  const a = g.addPlayer('Ana').player, b = g.addPlayer('Marko').player;
+  for (let k = 0; k < 3; k++) g.handle(a.id, { type: 'addBot' });
+  g.handle(a.id, { type: 'settings', settings: { nomic: true } });
+  g.players.forEach((p) => { p.ready = true; if (!p.bot) p.connected = true; });
+  g.handle(a.id, { type: 'start' });
+  const bots = g.players.filter((p) => p.bot), open = () => { g.vote = null; g.laws.goSalary = 200; g.turn.idx = g.players.indexOf(bots[0]); g.turn.phase = 'roll'; g.turn.proposed = false; return g.propose(bots[0], 'goSalary', 300); };
+  const count = () => Object.keys(g.vote?.votes || {}).length;
+  ok(g.status === 'playing' && open() == null && count() === 1, 'a computer player proposes');
+  ok(!botStep(g) && count() === 1, 'the others wait for the people');
+  g.handle(a.id, { type: 'vote', yes: true });
+  ok(!botStep(g) && count() === 2, 'and for every one of them');
+  g.handle(b.id, { type: 'vote', yes: false });
+  ok(botStep(g) && (!g.vote || count() === 4), 'then they vote');
+  open(); g.vote.endsAt = Date.now() + 3900;
+  ok(botStep(g) && count() === 2, 'nobody answers: they vote just before time is up');
+  open(); g.handle(a.id, { type: 'vote', yes: true }); b.connected = false;
+  ok(botStep(g), 'someone offline is not waited for');
+  g.dispose();
 }
 console.log(`pace: ${N - endless} of ${N} games finished (median ${turns[turns.length >> 1]} turns), ${offers} offers by computer players, ${deals} accepted, ${toPeople} to people — ${checks} checks passed`);
 process.exit(0);
