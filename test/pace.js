@@ -3,7 +3,7 @@
 import { Game } from '../game/engine.js';
 import { botStep, botTick } from '../game/bots.js';
 import { acceptable, gains } from '../game/dealer.js';
-import { TILES, GROUP_TILES } from '../shared/board.js';
+import { TILES, GROUP_TILES, RULES } from '../shared/board.js';
 import { TEMPO, eventMs } from '../shared/tempo.js';
 import { loadTranslator } from './i18n-node.js';
 
@@ -89,20 +89,20 @@ function table(level = 'normal') {
 }
 {
   const { g, a, b } = table();
-  const [x, y, z] = GROUP_TILES.orange;
-  g.owners[x] = g.owners[y] = g.owners[z] = b.id; g.owners[GROUP_TILES.brown[0]] = a.id;
+  const [x, y, z] = GROUP_TILES.mustard;
+  g.owners[x] = g.owners[y] = g.owners[z] = b.id; g.owners[GROUP_TILES.brick[0]] = a.id;
   const offer = (give, get) => { g.trade = null; g.handle(a.id, { type: 'proposeTrade', trade: { to: b.id, give, get } }); botStep(g); };
-  offer({ money: 200, props: [GROUP_TILES.brown[0]] }, { money: 0, props: [x] });
+  offer({ money: 200, props: [GROUP_TILES.brick[0]] }, { money: 0, props: [x] });
   ok(g.owners[x] === b.id, 'keeps its full set');
   offer({ money: 0, props: [] }, { money: 100, props: [] });
-  ok(b.money === 1500, 'gives nothing away');
+  ok(b.money === RULES.startMoney, 'gives nothing away');
   offer({ money: 100, props: [] }, { money: 0, props: [] });
-  ok(b.money === 1600, 'takes a present');
+  ok(b.money === RULES.startMoney + 100, 'takes a present');
   g.dispose();
 }
 { // an offer left unanswered is withdrawn on the computer's next turn, and people are then left alone for longer
   const { g, a, b } = table('hard');
-  const [x, y, z] = GROUP_TILES.pink;
+  const [x, y, z] = GROUP_TILES.plum;
   g.owners[x] = g.owners[y] = b.id; g.owners[z] = a.id;
   g.turn = { idx: 1, phase: 'done', doubles: 0, again: false, pending: null };
   for (let k = 0; k < 40 && !g.trade; k++) { g.turn.tradeTried = false; g.turn.idx = 1; g.turn.phase = 'done'; botStep(g); }

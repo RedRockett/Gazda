@@ -34,7 +34,7 @@ const CYR = {
 };
 const DIGRAPH = { lj: 'љ', nj: 'њ', dž: 'џ' };
 // Brand names and foreign words that stay in Latin letters
-const KEEP_LATIN = /(Nomicopoly|Lo-fi|lo-fi|WhatsApp|Viber|Telegram|Email|SMS|Esc|QR|3D|Casus belli|https?:\/\/\S+)/g;
+const KEEP_LATIN = /(Lo-fi|lo-fi|WhatsApp|Viber|Telegram|Email|SMS|Esc|QR|3D|Casus belli|https?:\/\/\S+)/g;
 function cyrWord(s) {
   let out = '';
   for (let i = 0; i < s.length; i++) {
@@ -59,7 +59,7 @@ export function translit(s) {
 
 // Serbian words that appear untranslated (street names, piece names…): only Cyrillic changes them
 const NATIVE = new Set([
-  ...TILES.map((t) => t.name), ...Object.values(PIECE_NAMES), 'Šansa', 'Opštinska kasa', 'GAZDA', 'START', 'Beogradsko izdanje',
+  ...TILES.map((t) => t.name), ...Object.values(PIECE_NAMES), 'Promaja', 'Komšiluk', 'GAZDA', 'START', 'Beogradsko izdanje',
   'Kafana', 'GAZDA · KUPI · GRADI · NAPLATI', 'KUPI · GRADI · NAPLATI',
 ]);
 

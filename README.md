@@ -1,9 +1,9 @@
 # GAZDA: a 3D multiplayer property-trading game
 
-GAZDA is a browser board game in the style of Monopoly. The board is set in Serbia and runs from Pirot to Beograd na vodi.
+GAZDA is a browser board game about buying streets, building on them and bankrupting your friends. Its own 36-space board is set in Serbia and runs from Pirot to Knez Mihailova.
 It supports 2–6 players. Each player joins a room with a 5-letter code on their own phone or computer.
 
-GAZDA follows the classic rules:
+The game has:
 
 - buying properties
 - auctions
@@ -11,8 +11,9 @@ GAZDA follows the classic rules:
 - houses and hotels, which must be built evenly across a set
 - mortgages, with 10% interest to pay them off
 - trading between players
-- jail
-- Šansa and Opštinska kasa cards
+- police raids (Racija) and custody (Pritvor)
+- Promaja and Komšiluk cards
+- the Skupština, where players vote on new rules
 - bankruptcy
 
 ---
@@ -86,12 +87,12 @@ Other hosts that run Node.js with WebSockets also work, such as Railway, Fly.io 
 
 | Option | Choices | What it does |
 |---|---|---|
-| Starting money | 1000 / 1500 / 2000 / 2500 | Money each player starts with |
+| Starting money | 1200 / 1600 / 2000 / 2500 | Money each player starts with |
 | Players | 2–6 | Number of seats in the room |
 | Auctions | On / Off (skip) | Off: a street you don't buy stays with the bank (the button says **Pass**). The host can also switch this during the game in **☰ Menu → Settings → Match rules** |
-| Free Parking jackpot | On / Off | Taxes, fines and bail go into a pot. Landing on Parking wins it |
-| Land on START | 200 / 400 | 400: landing exactly on START pays double |
-| Nomicopoly ⭐ | On (default) / Off | Recommended. Players change the rules during the game by voting on new laws (see below) |
+| Kafana jackpot | On / Off | Taxes, fines and bail go into a pot. Landing on Kafana wins it |
+| Land on START | 150 / 300 | 300: landing exactly on START pays double |
+| Skupština ⭐ | On (default) / Off | Recommended. Players change the rules during the game by voting on new laws (see below) |
 | Game speed | Normal / Fast | Fast: quicker dice, walking and computer players, 10-second auctions and 20-second votes. Everyone in the room sees the same speed |
 | Game length | No limit / 30 / **60** / 90 minutes | 60 is the default. When time is up, the round is played to its end and the player with the highest net worth wins. The clock stops while nobody is connected |
 | Turn timer | Off / 30s / 60s / 90s | When time runs out, the game rolls, passes or ends the turn for that player |
@@ -100,29 +101,29 @@ Other hosts that run Node.js with WebSockets also work, such as Railway, Fly.io 
 7. Use the **Chat** box to talk. In the game, chat is in the **💬 Chat** tab of the side panel.
 8. When everyone is ready, the host clicks **Start game**.
 
-### Nomicopoly mode
+### The Skupština: voting on new rules
 
-Nomicopoly mixes GAZDA with *Nomic*, a game where changing the rules is a move.
+The *Skupština* (assembly) makes changing the rules a move of its own.
 
-1. **Nomicopoly** is on by default (it's the recommended way to play). The host can turn it off in the lobby's Match options.
+1. The **Skupština** is on by default (it's the recommended way to play). The host can turn it off in the lobby's Match options.
 2. The game runs on a rulebook of laws. Open it any time with **⚖️ Laws** at the top of the screen:
 
 | Group | Law | Choices | Starts at |
 |---|---|---|---|
-| Money | START salary | 100–400 din | 200 din |
+| Money | START salary | 100–400 din | 150 din |
 | Money | Basic income (paid at the start of every turn) | 0–50 din | 0 |
 | Money | Wealth tax on START (share of your cash) | 0–20% | 0% |
 | Money | Taxes | 0–200% | 100% |
-| Money | Card money (Šansa / Opštinska kasa) | 50–200% | 100% |
-| Money | Free Parking jackpot | On / Off | from Match options |
-| Money | Tourism grant (paid for landing on Free Parking) | 0–100 din | 0 |
+| Money | Card money (Promaja / Komšiluk) | 50–200% | 100% |
+| Money | Kafana jackpot | On / Off | from Match options |
+| Money | Tourism grant (paid for landing on Kafana) | 0–100 din | 0 |
 | Money | Land on START pays double | On / Off | from Match options |
 | Property | Property prices | 50–150% | 100% |
 | Property | Rent (all rents multiplied) | 50–200% | 100% |
 | Property | Robin Hood rent (share of rent to the poorest other player) | 0–25% | 0% |
-| Property | Rent from jail (owners in jail still collect) | On / Off | On |
+| Property | Rent from custody (owners in custody still collect) | On / Off | On |
 | Property | Building costs | 50–150% | 100% |
-| Property | **Affordable Transportation Act**: station rent is a flat 25 din | On / Off | Off |
+| Property | **Affordable Transportation Act**: station rent is a flat 30 din | On / Off | Off |
 | Property | **Small Business Encouragement Act**: build without the full colour set | On / Off | Off |
 | Property | Rent control (maximum rent) | No limit / 100–500 din | No limit |
 | Property | Property tax per property, every round | 0–20 din | 0 |
@@ -132,13 +133,13 @@ Nomicopoly mixes GAZDA with *Nomic*, a game where changing the rules is a move.
 | Movement | **Short-move rent**: one-die moves still pay rent where the full roll would have landed | On / Off | Off |
 | Movement | **Casus belli**: take money from each player on the space you land on | Off / 25–100 din | Off |
 | Movement | **The Room and Board Act**: THE MILITARY tank tours the board one die per round; owners where it stops pay rent to the Defense Budget | On / Off | Off |
-| Dice & jail | Doubles roll again | On / Off | On |
-| Dice & jail | Doubles bonus | 0–100 din | 0 |
-| Dice & jail | Three doubles → jail | On / Off | On |
-| Dice & jail | Prisons (Abolished frees everyone in jail) | Open / Abolished | Open |
-| Dice & jail | Jail sentence (tries at doubles) | 1–4 | 3 |
-| Dice & jail | Bail | 0–200 din | 50 din |
-| Dice & jail | Jail visiting fee | 0–50 din | 0 |
+| Dice & custody | Doubles roll again | On / Off | On |
+| Dice & custody | Doubles bonus | 0–100 din | 0 |
+| Dice & custody | Three doubles → custody | On / Off | On |
+| Dice & custody | Custody (Abolished frees everyone in custody) | Open / Abolished | Open |
+| Dice & custody | Time in custody (tries at doubles) | 1–4 | 3 |
+| Dice & custody | Bail | 0–200 din | 60 din |
+| Dice & custody | Passing-by fee | 0–50 din | 0 |
 | Lawmaking | Lawmaker bonus | 0–100 din | 50 din |
 | Lawmaking | **Sunlight Is the Best Disinfectant Act**: the two sponsors of a passed law (proposer and first yes vote) each pay | Off / 25–100 din | Off |
 | Lawmaking | Votes needed | More than half / Two thirds / Everyone | More than half |
@@ -148,7 +149,7 @@ Nomicopoly mixes GAZDA with *Nomic*, a game where changing the rules is a move.
 | Act | Effect |
 |---|---|
 | **The Liquidity Act** | Every player receives 250, 500 or 1000 din from the bank |
-| Amnesty Act | Everyone in jail is released |
+| Amnesty Act | Everyone in custody is released |
 | Debt Relief Act | The bank pays off all debts (players in the red go back to 0) |
 | Eminent Domain Act | The bank takes back every mortgaged property |
 
@@ -156,11 +157,11 @@ With **Move backwards** or **Move one die** in force, after rolling you pick you
 
 3. On your turn, click **⚖️ Propose a law** (or open ⚖️ Laws), pick a new value, and confirm. You can propose one law per turn.
 4. A voting panel appears for everyone with **👍 Yes / 👎 No**, a live tally and a 30-second countdown. The proposer votes yes automatically. Not voting counts as no. The game pauses the turn until the vote ends.
-5. If enough players say yes, the law changes immediately: a **NEW LAW** banner pops up over the city, Kula flashes the proposer's colour, and the proposer earns the lawmaker bonus. Otherwise you see **REJECTED**.
+5. If enough players say yes, the law changes immediately: a **NEW LAW** banner pops up over the city, the tower flashes the proposer's colour, and the proposer earns the lawmaker bonus. Otherwise you see **REJECTED**.
 6. Computer players vote in their own interest (landlords like high rents, poorer players like the jackpot…) and sometimes propose laws themselves.
 7. Every passed law is listed in the **Law book** at the bottom of the ⚖️ Laws panel.
 
-Even **Votes needed** can be changed by vote, just like in real Nomic.
+Even **Votes needed** can be changed by vote, so the rules about rules can change too.
 
 ### Friends
 
@@ -180,43 +181,43 @@ Your friend code and friend list are kept in your browser. If you use another br
 | Your turn | Click **Roll dice**. Everyone sees the dice thrown on a felt tray, then your piece walks clockwise from START, as the arrow shows. |
 | Unowned property | **Buy** it, or **Send to auction**. In an auction everyone can bid, and it ends 7 seconds after the last bid (5 in a Fast game), or 3 seconds after everybody else has pressed **I'm out**. |
 | Owned property | You automatically pay rent to the owner. Mortgaged properties charge no rent. |
-| Doubles | You roll again. Three doubles in a row sends you to jail. |
-| Jail | Roll doubles, pay 50 din, or use a jail pass card. After 3 failed tries you pay the 50 din and move. |
+| Doubles | You roll again. Three doubles in a row puts you in custody. |
+| Custody | Roll doubles, pay 60 din, or use a release pass card. After 3 failed tries you pay the 60 din and move. |
 | Building | Own a full colour set, then use **My properties → + House**. A 5th building is a hotel. |
 | Short on money | Your balance can go negative. Sell buildings or mortgage property to get back above zero, or declare bankruptcy. |
 | Trading | Click **🤝 Trade**, pick properties and money on both sides, and send the offer. |
 | Winning | The last player who isn't bankrupt wins. |
-| Out, but still here | A bankrupt player can stay and back one player as the winner (once, no money, revealed at the end). In Nomicopoly all bankrupt players together count as one extra vote; a tie or no votes adds nothing. |
+| Out, but still here | A bankrupt player can stay and back one player as the winner (once, no money, revealed at the end). With the Skupština on all bankrupt players together count as one extra vote; a tie or no votes adds nothing. |
 | Quick reactions | Anyone can send one of 8 emoji that float over the board. Settings can hide them. |
 
 Other controls:
 
-- Click any space on the board to see its title deed.
+- Click any space on the board to see its property card.
 - Drag to rotate the board, scroll or pinch to zoom, and click **🎥 View** to reset the camera. Five seconds after you stop moving the camera, it glides back to the board view on its own (turn this off in **Settings → Camera auto-return**).
 - When a piece moves, the camera zooms in and follows it, then glides back to the view you had. Turn this off in **☰ Menu → Settings → Follow camera**.
 - Big moments are animated, with sound effects (they follow the 🔊 button):
   - **Rent:** the owner's property lights up in their colour, a RENT card pops up, and banknotes fly from the payer to the owner. The camera pulls back to show both pieces.
   - **Buying:** the camera cuts to the street, a SOLD stamp lands in your colour, and confetti flies.
-  - **Passing START:** banknotes jump out of the START corner into your piece (+200).
-  - **Taxes, bail and card payments:** notes fly to the bank (the money stacks on the table), or to the Free Parking pot.
-  - **Free Parking jackpot:** a coin fountain and a JACKPOT banner.
+  - **Passing START:** banknotes jump out of the START corner into your piece (+150).
+  - **Taxes, bail and card payments:** notes fly to the bank (the money stacks on the table), or to the Kafana pot.
+  - **Kafana jackpot:** a coin fountain and a JACKPOT banner.
   - **Building:** each new house or hotel drops from the sky with a puff of dust.
   - **Mortgaging:** a MORTGAGED or PAID OFF stamp.
-  - **Going to jail:** a flashing police light bar and a siren.
+  - **A police raid:** a flashing police light bar and a siren.
   - **Bankruptcy:** a BANKRUPT stamp, and the piece topples over.
   - The balances in the player list count up and down as the money arrives.
 - The Belgrade diorama reacts to the biggest moments:
-  - **Going to jail:** police cars race across the bridges with flashing lights, red and blue light spills through the streets, Kula Belgrade strobes red and blue, the daylight dims, and a soft siren plays.
-  - **Completing a colour set:** fireworks over the city in your colour, a "FULL SET!" label, and Kula flashes your colour.
+  - **A police raid:** police cars race across the bridges with flashing lights, red and blue light spills through the streets, the tower strobes red and blue, the daylight dims, and a soft siren plays.
+  - **Completing a colour set:** fireworks over the city in your colour, a "FULL SET!" label, and the tower flashes your colour.
   - **Building a hotel:** fireworks in your colour.
-  - **Big rent (200 din or more):** Kula flashes the owner's colour.
-  - **Free Parking jackpot:** a gold fireworks show.
-  - **Bankruptcy:** a city-wide blackout. The windows and Kula go dark, then flicker back on.
+  - **Big rent (200 din or more):** the tower flashes the owner's colour.
+  - **Kafana jackpot:** a gold fireworks show.
+  - **Bankruptcy:** a city-wide blackout. The windows and the tower go dark, then flicker back on.
   - **Winning:** a grand fireworks finale in the winner's colour.
-- Click **🎵** (top right in the game, or the round 🎵 button in the lobby) for the music player: 16 original tracks, 9 lo-fi and 7 ambient. They're composed live by your browser, so every loop is a little different and the music doesn't get repetitive in a long game. The player has play/pause, previous/next, shuffle and volume. Shuffle is on by default. Music starts at 15% volume after your first click (browsers don't allow sound before that). It's also in **☰ Menu → 🎵 Music**.
-- When you draw a Šansa or Opštinska kasa card, the camera glides over to the card so you can read it, then returns to your view (with the Follow camera setting on).
+- Click **🎵** (top right in the game, or the round 🎵 button in the lobby) for the music player: 24 original tracks: 9 lo-fi, 7 ambient, 4 kolo and 4 trubači (brass). Each style has its own On/Off switch in the player; **kolo and trubači are off until you turn them on**. They're composed live by your browser, so every loop is a little different and the music doesn't get repetitive in a long game. The player has play/pause, previous/next, shuffle and volume. Shuffle is on by default. Music starts at 15% volume after your first click (browsers don't allow sound before that). It's also in **☰ Menu → 🎵 Music**.
+- When you draw a Promaja or Komšiluk card, the camera glides over to the card so you can read it, then returns to your view (with the Follow camera setting on).
 - Every sound effect has several variations, picked at random, so they don't get boring.
-- Now and then the city puts on a show: the GAZDA blimp drifts over Belgrade, a plane passes with a contrail, a few fireworks go up, or Kula Belgrade runs a light show. Turn this off with **☰ Menu → Settings → City life**.
+- Now and then the city puts on a show: the GAZDA blimp drifts over Belgrade, a plane passes with a contrail, a few fireworks go up, or the tower runs a light show. Turn this off with **☰ Menu → Settings → City life**.
 - Click **🔊** to turn sound effects on or off. Their volume, and the music volume, are sliders in **☰ Menu → Settings**. Click the dice tray to skip the animation.
 - If you reload the page or lose your connection, you rejoin your seat automatically.
 - If a player leaves for good, the host can remove them with ✕ next to their name. Their properties go back to the bank.
@@ -255,26 +256,33 @@ game/engine.js     all game rules (the server is the referee; browsers can't che
 shared/board.js    board, prices, rents, cards, used by both server and browser
 public/index.html  page layout
 game/afterlife.js  after losing: backing a winner, the people's vote; quick reactions
-game/bots.js       computer players (including how they vote in Nomicopoly)
-shared/laws.js     the Nomicopoly rulebook: every law, its choices and its starting value
+game/bots.js       computer players (including how they vote in Skupština)
+shared/laws.js     the Skupština rulebook: every law, its choices and its starting value
 public/main.js     lobby, match options, chat, buttons, panels, trading, auctions
 public/afterlife.js  panel for players who are out, people's vote, quick reactions
 public/friends.js  friend codes, requests, online status, invites
 public/scene.js    3D board, tokens, dice, houses, card animation (Three.js)
 public/world.js    3D miniature Belgrade, wooden table, terrace, card decks, lighting
 public/dice.js     full-screen dice throw animation
-public/fx.js       animations for rent, buying, START, jackpot, building, mortgages, jail, bankruptcy
+public/fx.js       animations for rent, buying, START, jackpot, building, mortgages, custody, bankruptcy
 public/sfx.js      sound effects, each with a pool of variations
-public/music.js    background music: 16 lo-fi and ambient tracks, composed live with Web Audio
-public/icons.js    board icons (train, plane, chest, ...)
+public/music.js    background music player, lo-fi and ambient tracks, composed live with Web Audio
+public/folk.js     kolo and trubači: the tunes (written as scale steps) and their instruments
+public/icons.js    board icons (train, plane, wind, ...)
 public/style.css   look and feel
 test/fuzz.js       automated rules test
 ```
 
-GAZDA is an original game. It uses no Monopoly names, artwork or logos. The general game mechanics are not owned by anyone, but before you publish it widely, keep the name and artwork original.
+The name, board, prices, cards and artwork are GAZDA's own, and the companies on the board are invented. `test/names.js` fails if a name from another board game or a real company slips back in. Before a commercial release, have a trademark lawyer look at it.
 
 ## New in this version
 
+- **Kolo and trubači music**: eight original tunes in the style of Serbian dances and brass bands. Off by default; switch them on in the music player.
+- **A new board of GAZDA's own**: 36 spaces in a new order, new colour groups, prices and rents, street-sign plates with building plots, three transport spaces and three (invented) utilities. The corners are START, **Kafana**, **Pritvor** (custody) and **Racija** (a police raid).
+- **New names**: the card decks are **Promaja** (a draught: what blows in from town) and **Komšiluk** (the neighbours), and voting on rules is the **Skupština**.
+- Everyone starts with 1600 din and collects 150 din at START.
+- The big 3D card is now shown in Serbian too.
+- **Free view** (camera button, replaces Reset): nothing moves the camera until your turn starts. Tap it again to go back to the board view.
 - **People vote first**: computer players hold their votes on a law until every person still in the game has voted. If someone doesn't answer, they vote in the last 4 seconds. People who are offline or bankrupt are not waited for.
 - **Property cards in trades**: tap a property in a trade offer (or **View cards**) to see its price and rents before you answer. Each one also says what the trade does to your sets. Closing the offer keeps it one tap away under **View offer**. The Propose a trade window has a card button beside each property.
 - **Every game has an ending**: when only computer players are left, the game ends at once and the richest one wins. The host can also end it: ☰ Menu → **End game now**. **Game length** (match option) is 60 minutes by default. Every ending shows the ranking, a wealth chart, awards and **Play again**. Code: `game/clock.js`, `game/report.js`, `public/endgame.js`.
@@ -282,7 +290,7 @@ GAZDA is an original game. It uses no Monopoly names, artwork or logos. The gene
 - **New pieces, houses and hotels**: enamel pieces in each player's colour, streets framed in their owner's colour, gold trim on a full set. Code: `public/pieces.js`, `public/streetlife.js`.
 - **Camera and light**: an opening sweep around the table, quiet scenery shots while others play, and day turning to evening in Terrace, Winter, Beach and Village. Both can be switched off in Settings.
 - **Menus match the scene** you play in.
-- **Original Šansa and Opštinska kasa cards** (22 in each deck), quick 😀 reactions, and things to do after going bankrupt: back a winner and vote with "the people".
+- **Original Promaja and Komšiluk cards** (22 in each deck), quick 😀 reactions, and things to do after going bankrupt: back a winner and vote with "the people".
 - **Home page and lobby redesign**: an illustrated Belgrade skyline at sunset (Genex, Ušće, Kula with LED rings, Hram Svetog Save, Avala, Kalemegdan, river and bridge) with dice, coins, houses and banknotes drifting past. Match options are grouped into sections, with picture tiles for scenes and bot levels. Player rows show each player's colour. The ☰ Menu is now a tile grid.
 - **Table & scene** (match option): Terrace, Kafana night (string lights and stars), Winter (falling snow), Sunset beach, Casino (green felt, wall lamps).
 - **Computer players trade** with each other and now and then with you (at most one offer to you every few rounds, fewer if you say no, and never the same offer twice). Prices are judged in `game/dealer.js`. All waiting times are in `shared/tempo.js`.

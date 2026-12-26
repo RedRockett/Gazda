@@ -35,13 +35,13 @@ export const SR = {
 "Biggest landlord": "Najveći rentijer",
 "Best auction bargain": "Najbolja kupovina na aukciji",
 "Lawmaker": "Zakonodavac",
-"Regular guest of the jail": "Stalni gost zatvora",
+"Regular guest of the police": "Stalni gost policije",
 "Luckiest roller": "Najsrećnija ruka",
 "Master builder": "Glavni neimar",
 "Model taxpayer": "Uzorni poreski obveznik",
 "Great traveller": "Veliki putnik",
 // interface icons replaced the emoji in these
-"Free Parking jackpot:": "Džekpot besplatnog parkinga:",
+"Kafana jackpot:": "Kafanski džekpot:",
 "playing for them": "igra umesto njih",
 "Computer": "Kompjuter",
 "Host": "Domaćin",
@@ -50,7 +50,7 @@ export const SR = {
 "Ready (tap to undo)": "Spreman (dodirni da poništiš)",
 "how well the computer players play": "koliko dobro igraju kompjuterski igrači",
 "Recommended": "Preporučeno",
-"jail": "zatvor",
+"custody": "pritvor",
 "full set": "ceo komplet",
 "hotel": "hotel",
 "by law": "po zakonu",
@@ -58,7 +58,7 @@ export const SR = {
 "Vote no": "Glasam protiv",
 "No": "Ne",
 "Short-move rent: one-die moves still pay rent on where the full roll would have landed.": "Kirija za kratak potez: potez jednom kockom plaća i kiriju za polje do kog bi stigao ceo bacaj.",
-"Jail pass": "Propusnica za izlazak iz zatvora",
+"Release pass": "Propusnica za izlazak iz pritvora",
 "1 house": "1 kuća",
 "2 houses": "2 kuće",
 "3 houses": "3 kuće",
@@ -102,7 +102,7 @@ export const SR = {
 "Exit full screen": "Izađi iz celog ekrana",
 "Full screen is not available here.": "Ceo ekran ovde nije dostupan.",
 "Hide the browser bars. Shortcut: F": "Sakrij trake pregledača. Prečica: F",
-"Buy streets from Pirot to Beograd na vodi. Build. Collect rent. Bankrupt your friends.": "Kupuj ulice od Pirota do Beograda na vodi. Gradi. Naplaćuj kiriju. Bankrotiraj prijatelje.",
+"Buy streets from Pirot to Knez Mihailova. Build. Collect rent. Bankrupt your friends.": "Kupuj ulice od Pirota do Knez Mihailove. Gradi. Naplaćuj kiriju. Bankrotiraj prijatelje.",
 "Chat": "Ćaskanje",
 "Chat message": "Poruka",
 "Create a new room": "Napravi novu sobu",
@@ -112,7 +112,7 @@ export const SR = {
 "Invite friends": "Pozovi prijatelje",
 "Join": "Uđi",
 "Laws": "Zakoni",
-"Laws (Nomicopoly)": "Zakoni (Nomicopoly)",
+"Laws (Skupština)": "Zakoni (Skupština)",
 "Leave room": "Napusti sobu",
 "Log and properties": "Tok igre i imanja",
 "Match options": "Podešavanja partije",
@@ -123,7 +123,10 @@ export const SR = {
 "Players": "Igrači",
 "Propose a trade": "Predloži razmenu",
 "ROOM CODE": "KÔD SOBE",
-"Reset camera": "Vrati kameru",
+"Free view": "Slobodan pogled",
+"Back to the board view": "Nazad na pogled na tablu",
+"Free view: the camera stays put until your turn.": "Slobodan pogled: kamera miruje dok ne dođeš na potez.",
+"Free view: the camera stays put until your next turn.": "Slobodan pogled: kamera miruje do tvog sledećeg poteza.",
 "Room": "Soba",
 "Room code": "Kôd sobe",
 "Say something…": "Napiši nešto…",
@@ -173,8 +176,8 @@ export const SR = {
 "Off": "Ne",
 "Off (skip)": "Ne (preskoči)",
 "Off: a street you don't buy stays with the bank": "Ne: ulica koju ne kupiš ostaje banci",
-"Free Parking jackpot": "Džekpot besplatnog parkinga",
-"taxes and fines pile up; land on Parking to win them": "porezi i kazne se skupljaju; stani na Parking da ih osvojiš",
+"Kafana jackpot": "Kafanski džekpot",
+"taxes and fines pile up; land on Kafana to win them": "porezi i kazne se skupljaju; stani na Kafanu da ih osvojiš",
 "Land on START": "Stani na START",
 "landing exactly on START pays double": "kad staneš tačno na START, dobijaš duplo",
 "Table & scene": "Sto i scena",
@@ -231,13 +234,14 @@ export const SR = {
 "Bell": "Zvono",
 "Rakija flask": "Čuturica",
 "Tower": "Kula",
+"Old car": "Stari auto",
 "Guča trumpet": "Truba iz Guče",
 "Tesla coil": "Teslin kalem",
 "Avala tower": "Avalski toranj",
 "Basketball": "Košarkaška lopta",
 "Show names": "Prikaži imena",
 "Make smaller": "Smanji",
-"🔒 jail": "🔒 zatvor",
+"🔒 custody": "🔒 pritvor",
 "Game over.": "Kraj igre.",
 "You're out, but the show goes on!": "Ispao si, ali predstava se nastavlja!",
 "You're backing": "Navijaš za",
@@ -301,11 +305,11 @@ export const SR = {
 "utility": "preduzeće",
 "MORTGAGED": "POD HIPOTEKOM",
 "🏨 hotel": "🏨 hotel",
-"If you are just visiting, nothing happens. In jail: roll doubles, pay bail, or use a card.": "Ako si samo u poseti, ništa se ne dešava. U zatvoru: baci duple, plati kauciju ili iskoristi kartu.",
-"Free parking — just relax.": "Besplatan parking — samo se opusti.",
-"Go directly to jail. Do not pass START.": "Idi pravo u zatvor. Ne prolaziš START.",
-"Draw a Šansa card.": "Izvuci kartu Šansa.",
-"Draw an Opštinska kasa card.": "Izvuci kartu Opštinska kasa.",
+"If you are only passing by, nothing happens. In custody: roll doubles, pay bail, or use a card.": "Ako si samo u prolazu, ništa se ne dešava. U pritvoru: baci duple, plati kauciju ili iskoristi kartu.",
+"Sit down, have a coffee. Nothing happens here.": "Sedi i popij kafu. Ovde se ništa ne dešava.",
+"The police raid the party. Straight into custody, with no stop at START.": "Policija upada na žurku. Pravo u pritvor, bez prolaska kroz START.",
+"Draw a Promaja card.": "Izvuci kartu Promaja.",
+"Draw a Komšiluk card.": "Izvuci kartu Komšiluk.",
 "Close": "Zatvori",
 "Rent": "Kirija",
 "Rent with full colour set": "Kirija sa celim kompletom",
@@ -314,10 +318,9 @@ export const SR = {
 "Rent (Affordable Transportation Act)": "Kirija (Zakon o pristupačnom prevozu)",
 "Owner has 1 station": "Vlasnik ima 1 stanicu",
 "Owner has 1 utility": "Vlasnik ima 1 preduzeće",
-"4 × dice": "4 × kocke",
-"Owner has both": "Vlasnik ima oba",
-"10 × dice": "10 × kocke",
-"TITLE DEED": "VLASNIČKI LIST",
+"Owner has 2 utilities": "Vlasnik ima 2 preduzeća",
+"Owner has 3 utilities": "Vlasnik ima 3 preduzeća",
+"OWNERSHIP PAPERS": "VLASNIČKI LIST",
 "STATION": "STANICA",
 "UTILITY": "PREDUZEĆE",
 "Price": "Cena",
@@ -327,12 +330,12 @@ export const SR = {
 "Owner:": "Vlasnik:",
 "For sale at the bank": "Na prodaju u banci",
 "your property": "tvoje imanje",
-"go to jail!": "u zatvor!",
-"nothing (prisons abolished)": "ništa (zatvori ukinuti)",
+"taken into custody!": "u pritvor!",
+"nothing (custody abolished)": "ništa (pritvor ukinut)",
 "draw a card": "izvuci kartu",
 "no salary going backwards": "nema plate unazad",
-"free parking": "besplatan parking",
-"just visiting": "samo u poseti",
+"coffee break": "pauza za kafu",
+"only passing by": "samo u prolazu",
 "⚖️ The laws of GAZDA": "⚖️ Zakoni GAZDE",
 "A vote is under way.": "Glasanje je u toku.",
 "You can propose a law on your own turn.": "Zakon možeš predložiti na svom potezu.",
@@ -355,7 +358,7 @@ export const SR = {
 "Money": "Novac",
 "Property": "Imanja",
 "Movement": "Kretanje",
-"Dice & jail": "Kocke i zatvor",
+"Dice & custody": "Kocke i pritvor",
 "Lawmaking": "Donošenje zakona",
 "One-time acts": "Jednokratni akti",
 "No limit": "Bez ograničenja",
@@ -369,7 +372,7 @@ export const SR = {
 "more than half": "više od pola",
 "two thirds": "dve trećine",
 "everyone": "svi",
-"Free all prisoners": "Oslobodi sve zatvorenike",
+"Free everyone in custody": "Oslobodi sve iz pritvora",
 "Cancel all debts": "Otpiši sve dugove",
 "Seize mortgaged land": "Oduzmi založena imanja",
 "AUCTION": "AUKCIJA",
@@ -454,7 +457,7 @@ export const SR = {
 "Done": "Gotovo",
 "← Back": "← Nazad",
 "Match rules": "Pravila partije",
-"This is Nomicopoly: rules change only by a vote. Open": "Ovo je Nomicopoly: pravila se menjaju samo glasanjem. Otvori",
+"This game is played with the Skupština: rules change only by a vote. Open": "Ova igra ima Skupštinu: pravila se menjaju samo glasanjem. Otvori",
 "⚖️ Laws": "⚖️ Zakoni",
 "on your turn to propose a change.": "na svom potezu da predložiš promenu.",
 "A street nobody buys goes up for auction.": "Ulica koju niko ne kupi ide na aukciju.",
@@ -470,7 +473,6 @@ export const SR = {
 "🔀 Shuffle": "🔀 Nasumično",
 "Ambient": "Ambijent",
 "Music (off)": "Muzika (isključena)",
-"Original lo-fi and ambient music, composed live by your browser: every loop is a little different, so it never repeats exactly.": "Originalna lo-fi i ambijentalna muzika koju tvoj pregledač komponuje uživo: svaka petlja je malo drugačija, pa se nikad ne ponavlja potpuno isto.",
 "Got it": "Razumem",
 "Kafana at 3 AM": "Kafana u 3 ujutru",
 "Rainy Dorćol": "Kišni Dorćol",
@@ -488,6 +490,32 @@ export const SR = {
 "Ušće Lights": "Svetla Ušća",
 "Snow on Knez Mihailova": "Sneg u Knez Mihailovoj",
 "Kosančićev Venac Rain": "Kiša na Kosančićevom vencu",
+"Lo-fi, ambient, kolo, trubači": "Lo-fi, ambijent, kolo, trubači",
+"Original music, played live by your browser. Only the styles you switch on are played.": "Originalna muzika koju tvoj pregledač svira uživo. Sviraju samo stilovi koje uključiš.",
+"One style has to stay on. To stop the music, press Pause.": "Bar jedan stil mora da ostane uključen. Za tišinu pritisni Pauza.",
+"Kolo": "Kolo",
+"Trubači": "Trubači",
+"calm beats": "mirni ritmovi",
+"quiet sounds": "tihi zvuci",
+"Styles": "Stilovi",
+"Serbian dances": "srpska kola",
+"brass bands": "duvački orkestri",
+"Šumadija Wedding": "Šumadijska svadba",
+"Kolo on the Terrace": "Kolo na terasi",
+"Shepherd of Avala": "Avalski čobanin",
+"Vojvodina Farmstead": "Vojvođanski salaš",
+"Brass at Dawn": "Trube u zoru",
+"Čoček Under the Tent": "Čoček pod šatrom",
+"Nine and a Half Steps": "Devet i po koraka",
+"The Guests Are Coming": "Idu svatovi",
+"Kolo · accordion": "Kolo · harmonika",
+"Kolo · accordion and frula": "Kolo · harmonika i frula",
+"Kolo · frula": "Kolo · frula",
+"Kolo · tamburica": "Kolo · tamburica",
+"Trubači · western kolo": "Trubači · kolo sa zapada",
+"Trubači · southern čoček": "Trubači · južnjački čoček",
+"Trubači · 9/8 from the south": "Trubači · devetka sa juga",
+"Trubači · slow wedding 7/8": "Trubači · lagana svadbena 7/8",
 "Lo-fi · Rhodes and vibraphone": "Lo-fi · rodes i vibrafon",
 "Lo-fi · rain on the window": "Lo-fi · kiša na prozoru",
 "Lo-fi · nylon guitar": "Lo-fi · klasična gitara",
@@ -553,7 +581,7 @@ export const SR = {
 "It is not mortgaged.": "Nije pod hipotekom.",
 "Match options can only be changed before the game starts.": "Podešavanja partije mogu se menjati samo pre početka igre.",
 "Money amounts must be whole numbers.": "Iznosi moraju biti celi brojevi.",
-"Nomicopoly mode is off for this game.": "Nomicopoly je isključen u ovoj igri.",
+"The Skupština is off for this game.": "Skupština je isključena u ovoj igri.",
 "Only the host can add computer players.": "Samo domaćin može da dodaje kompjuterske igrače.",
 "Only the host can change the match options.": "Samo domaćin može da menja podešavanja partije.",
 "Only the host can remove players.": "Samo domaćin može da uklanja igrače.",
@@ -586,7 +614,7 @@ export const SR = {
 "There is nothing to auction right now.": "Sada nema ničeg za aukciju.",
 "There is nothing to buy right now.": "Sada nema ničeg za kupovinu.",
 "There is nothing to vote on.": "Nema ničeg za glasanje.",
-"This is Nomicopoly: rules only change by a vote. Propose it in ⚖️ Laws on your turn.": "Ovo je Nomicopoly: pravila se menjaju samo glasanjem. Predloži promenu u ⚖️ Zakonima na svom potezu.",
+"This game is played with the Skupština: rules only change by a vote. Propose it in ⚖️ Laws on your turn.": "Ova igra ima Skupštinu: pravila se menjaju samo glasanjem. Predloži promenu u ⚖️ Zakonima na svom potezu.",
 "This property already has a hotel.": "Ovo imanje već ima hotel.",
 "Two players have the same piece or colour. Pick different ones first.": "Dva igrača imaju istu figuru ili boju. Prvo izaberite različite.",
 "Unknown colour.": "Nepoznata boja.",
@@ -596,7 +624,7 @@ export const SR = {
 "Wait for the vote on the new law to finish.": "Sačekaj da se završi glasanje o novom zakonu.",
 "You are in debt. Raise money or declare bankruptcy before ending your turn.": "U dugu si. Nabavi novac ili proglasi bankrot pre kraja poteza.",
 "You are in debt. Sell buildings or mortgage property first, or declare bankruptcy.": "U dugu si. Prvo prodaj zgrade ili stavi imanje pod hipoteku, ili proglasi bankrot.",
-"You are not in jail.": "Nisi u zatvoru.",
+"You are not in custody.": "Nisi u pritvoru.",
 "You are not in this game.": "Nisi u ovoj igri.",
 "You are out of the game.": "Ispao si iz igre.",
 "You can only build on city/street properties.": "Graditi možeš samo na ulicama.",
@@ -610,11 +638,11 @@ export const SR = {
 "You do not own that.": "To nije tvoje.",
 "You have already voted.": "Već si glasao.",
 "You have no open trade offer.": "Nemaš otvorenu ponudu za razmenu.",
-"You have no jail pass.": "Nemaš propusnicu za izlazak iz zatvora.",
+"You have no release pass.": "Nemaš propusnicu za izlazak iz pritvora.",
 "You need at least 2 players.": "Potrebna su najmanje 2 igrača.",
 "The game has started! Good luck.": "Igra je počela! Srećno.",
 "Trade cancelled — something changed since it was offered.": "Razmena je otkazana — nešto se promenilo od ponude.",
-"🕊️ Amnesty declared — but the jail was empty.": "🕊️ Amnestija proglašena — ali zatvor je bio prazan.",
+"🕊️ Amnesty declared — but nobody was inside.": "🕊️ Amnestija proglašena — ali unutra nije bilo nikoga.",
 "🧾 Debt relief declared — but nobody was in debt.": "🧾 Otpis dugova proglašen — ali niko nije bio u dugu.",
 "🏛️ Eminent domain declared — but nothing was mortgaged.": "🏛️ Eksproprijacija proglašena — ali ništa nije bilo pod hipotekom.",
 "RENT": "KIRIJA",
@@ -629,19 +657,19 @@ export const SR = {
 "NEW LAW": "NOVI ZAKON",
 "REJECTED": "ODBIJEN",
 "GAZDA BANKA": "GAZDA BANKA",
-"JAIL": "ZATVOR",
-"GO TO JAIL": "U ZATVOR",
+"CUSTODY": "PRITVOR",
+"RAID": "RACIJA",
 "FREE!": "SLOBODAN!",
 "PAYDAY": "PLATA",
 "BOUGHT": "KUPLJENO",
-"Brown": "Braon",
-"Light blue": "Svetloplave",
-"Pink": "Roze",
-"Orange": "Narandžaste",
-"Red": "Crvene",
-"Yellow": "Žute",
-"Green": "Zelene",
-"Dark blue": "Tamnoplave",
+"Brick": "Boje cigle",
+"Olive": "Maslinaste",
+"Teal": "Tirkizne",
+"Plum": "Boje šljive",
+"Mustard": "Boje senfa",
+"Steel blue": "Čeličnoplave",
+"Cherry": "Boje višnje",
+"Graphite": "Grafitne",
 "START salary": "Plata na STARTU",
 "Paid when you pass START.": "Isplaćuje se kad prođeš START.",
 "Basic income": "Osnovni prihod",
@@ -649,12 +677,12 @@ export const SR = {
 "Wealth tax on START": "Porez na bogatstvo na STARTU",
 "When you pass START you pay this share of your cash.": "Kad prođeš START, plaćaš ovaj deo svoje gotovine.",
 "Taxes": "Porezi",
-"Income tax and luxury tax are multiplied by this.": "Porez na dohodak i porez na luksuz se množe ovim.",
+"The heating bill and the car inspection are multiplied by this.": "Račun za grejanje i tehnički pregled se množe ovim.",
 "Card money": "Novac sa karata",
-"Money won or paid on Šansa and Opštinska kasa cards is multiplied by this.": "Novac koji dobiješ ili platiš na kartama Šansa i Opštinska kasa množi se ovim.",
-"Taxes and fines go into a pot; landing on Parking wins it.": "Porezi i kazne idu u kasu; ko stane na Parking, osvaja je.",
+"Money won or paid on Promaja and Komšiluk cards is multiplied by this.": "Novac koji dobiješ ili platiš na kartama Promaja i Komšiluk množi se ovim.",
+"Taxes and fines go into a pot; landing on Kafana wins it.": "Porezi i kazne idu u kasu; ko stane na Kafanu, osvaja je.",
 "Tourism grant": "Turistička subvencija",
-"Landing on Free Parking pays you this from the bank.": "Kad staneš na besplatan parking, banka ti isplaćuje ovo.",
+"Landing on Kafana pays you this from the bank.": "Kad svratiš u kafanu, banka ti isplaćuje ovo.",
 "Land on START pays double": "Stajanje na START plaća duplo",
 "Landing exactly on START pays the salary twice.": "Kad staneš tačno na START, dobijaš platu dvaput.",
 "Property prices": "Cene imanja",
@@ -662,12 +690,12 @@ export const SR = {
 "Every rent is multiplied by this.": "Svaka kirija se množi ovim.",
 "Robin Hood rent": "Robin Hud kirija",
 "This share of every rent goes to the poorest other player instead of the owner.": "Ovaj deo svake kirije ide najsiromašnijem drugom igraču umesto vlasniku.",
-"Rent from jail": "Kirija iz zatvora",
-"Owners who are in jail still collect rent.": "Vlasnici u zatvoru i dalje naplaćuju kiriju.",
+"Rent from custody": "Kirija iz pritvora",
+"Owners who are in custody still collect rent.": "Vlasnici u pritvoru i dalje naplaćuju kiriju.",
 "Building costs": "Cena gradnje",
 "Houses and hotels cost this much of the normal price.": "Kuće i hoteli koštaju ovoliko od normalne cene.",
 "Affordable Transportation Act": "Zakon o pristupačnom prevozu",
-"Rent at every station is a flat 25 din, however many stations the owner has.": "Kirija na svakoj stanici je fiksnih 25 din, bez obzira na to koliko stanica vlasnik ima.",
+"Rent at every station is a flat 30 din, however many stations the owner has.": "Kirija na svakoj stanici je fiksnih 30 din, bez obzira na to koliko stanica vlasnik ima.",
 "Small Business Encouragement Act": "Zakon o podsticaju malog biznisa",
 "Build houses and hotels without owning the whole colour group (still build evenly on the streets you own).": "Gradi kuće i hotele bez cele grupe boja (i dalje ravnomerno na ulicama koje imaš).",
 "Rent control": "Kontrola kirija",
@@ -688,16 +716,16 @@ export const SR = {
 "Rolling doubles gives you another roll.": "Kad baciš duple, bacaš još jednom.",
 "Doubles bonus": "Bonus za duple",
 "The bank pays you this every time you roll doubles.": "Banka ti ovo plaća svaki put kad baciš duple.",
-"Three doubles → jail": "Tri duple → zatvor",
-"Rolling doubles three times in a row sends you to jail.": "Tri duple zaredom te šalju u zatvor.",
-"Prisons": "Zatvori",
-"Off abolishes jail: nobody can be sent there, and everyone inside walks free.": "Ukidanje zatvora: niko ne može tamo da ode, a svi unutra izlaze na slobodu.",
-"Jail sentence": "Zatvorska kazna",
+"Three doubles → custody": "Tri duple → pritvor",
+"Rolling doubles three times in a row puts you in custody.": "Tri duple zaredom te šalju u pritvor.",
+"Custody": "Pritvor",
+"Off abolishes custody: nobody can be sent there, and everyone inside walks free.": "Ukidanje pritvora: niko ne može tamo da ode, a svi unutra izlaze na slobodu.",
+"Time in custody": "Trajanje pritvora",
 "Tries at rolling doubles before you must pay bail.": "Broj pokušaja za duple pre nego što moraš da platiš kauciju.",
 "Bail": "Kaucija",
-"What it costs to get out of jail.": "Koliko košta izlazak iz zatvora.",
-"Jail visiting fee": "Taksa za posetu zatvoru",
-"Landing on \"Just visiting\" costs this.": "Stajanje na „Samo u poseti“ košta ovoliko.",
+"What it costs to get out of custody.": "Koliko košta izlazak iz pritvora.",
+"Passing-by fee": "Taksa za prolaz",
+"Landing on Pritvor while only passing by costs this.": "Stajanje na Pritvor u prolazu košta ovoliko.",
 "Lawmaker bonus": "Bonus zakonodavca",
 "Paid by the bank to whoever proposed a law that passes.": "Banka isplaćuje predlagaču zakona koji je usvojen.",
 "Sunlight Is the Best Disinfectant Act": "Zakon o transparentnosti",
@@ -707,7 +735,7 @@ export const SR = {
 "The Liquidity Act": "Zakon o likvidnosti",
 "Every player immediately receives this from the bank. A one-time payment.": "Svaki igrač odmah dobija ovo od banke. Jednokratna isplata.",
 "Amnesty Act": "Zakon o amnestiji",
-"Everyone in jail is released at once.": "Svi u zatvoru se odmah puštaju.",
+"Everyone in custody is released at once.": "Svi u pritvoru se odmah puštaju.",
 "Debt Relief Act": "Zakon o otpisu dugova",
 "The bank pays off every debt, bringing players in the red back to 0 din.": "Banka plaća sve dugove i vraća igrače u minusu na 0 din.",
 "Eminent Domain Act": "Zakon o eksproprijaciji",
@@ -715,15 +743,15 @@ export const SR = {
 "The stove! Did you leave it on? Run back to START, and pick up your salary while you're there.": "Ringla! Da li je ostala uključena? Trk nazad na START, a usput uzmi i platu.",
 "Coffee under the Petrovaradin clock. Go now: its hands are swapped, so nobody will see you're late.": "Kafa ispod sata na Petrovaradinu. Kreni odmah: kazaljke su zamenjene, pa niko neće videti da kasniš.",
 "Grape harvest in Smederevo! Bring a crate and an empty stomach. Go to Smederevo.": "Berba grožđa u Smederevu! Ponesi gajbicu i prazan stomak. Idi na Smederevo.",
-"You only went out for bread, but what an evening. Stroll all the way to Beograd na vodi.": "Samo po hleb, a veče kao iz pesme. Produži šetnju sve do Beograda na vodi.",
-"The Subotica train is leaving on time! Run before it changes its mind. Go to Stanica Subotica.": "Voz za Suboticu kreće na vreme! Trči dok se ne predomisli. Idi na Stanicu Subotica.",
+"You only went out for bread, but what an evening. Stroll all the way to Knez Mihailova.": "Samo po hleb, a veče kao iz pesme. Produži šetnju sve do Knez Mihailove.",
+"The Novi Sad train is leaving on time! Run before it changes its mind. Go to Stanica Novi Sad.": "Voz za Novi Sad kreće na vreme! Trči dok se ne predomisli. Idi na Stanicu Novi Sad.",
 "Tram 2 is going round in circles again. Hop off at the next station; if it has an owner, pay double rent.": "Dvojka opet ide ukrug. Siđi na sledećoj stanici; ako ima gazdu, plati mu duplu kiriju.",
 "You dozed off on the night bus. Wake up at the next station; if it has an owner, pay double rent.": "Zadremaš u noćnom autobusu i probudiš se na sledećoj stanici. Ako ima gazdu, plati mu duplu kiriju.",
 "The power went out five minutes before the end of the film! Go to the next utility; if it has an owner, pay them 10× the dice.": "Nestalo struje pet minuta pre kraja filma! Idi do sledećeg preduzeća; ako ima gazdu, plati mu 10× zbir kockica.",
 "There's money in last winter's coat! Thank yourself and collect 50 din.": "U džepu zimske jakne čekaju pare od lane! Zahvali se sebi i naplati 50 din.",
-"Grandma sends a pie with a secret filling. Keep this card: if you land in jail, the pie opens the door once.": "Baba šalje pitu s tajnim filom. Čuvaj ovu kartu: ako zaglaviš u zatvoru, pita jednom otvara vrata.",
+"Grandma sends a pie with a secret filling. Keep this card: if you land in custody, the pie opens the door once.": "Baba šalje pitu s tajnim filom. Čuvaj ovu kartu: ako zaglaviš u pritvoru, pita jednom otvara vrata.",
 "Your phone is still on the table at the kafana! Go back 3 spaces to get it.": "Telefon je ostao na stolu u kafani! Vrati se 3 polja po njega.",
-"Karaoke at three in the morning, and the walls are thin. Off to jail, with no stop at START.": "Karaoke u tri ujutru, a zidovi tanki. Pravac zatvor, bez svraćanja na START.",
+"Karaoke at three in the morning, and the walls are thin. Off into custody, with no stop at START.": "Karaoke u tri ujutru, a zidovi tanki. Pravac pritvor, bez svraćanja na START.",
 "The handyman said it was an hour's work. That was in March. Pay 25 din per house and 100 din per hotel.": "Majstor je rekao da je to sat posla. To je bilo u martu. Plati 25 din po kući i 100 din po hotelu.",
 "Two windows open at once: promaja, the deadly draught! Tea, honey and a scarf cost you 15 din.": "Otvorena dva prozora odjednom: promaja! Čaj, med i šal koštaju te 15 din.",
 "Drinks are on you! Nobody remembers why, but everyone has already ordered. Pay every player 50 din.": "Ti častiš! Niko ne pamti zašto, ali svi su već naručili. Plati svakom igraču 50 din.",
@@ -736,10 +764,10 @@ export const SR = {
 "A parking spot on the first try, on a Friday night! The street applauds and chips in. Collect 40 din.": "Parking iz prve, i to petkom uveče! Cela ulica aplaudira i časti. Naplati 40 din.",
 "The good tomatoes are gone by seven. Hurry to START for your salary, then to the market.": "Dobar paradajz nestane do sedam. Požuri na START po platu, pa pravo na pijacu.",
 "Your aunt from Vienna is here, and her suitcase barely fits in the lift. Collect 200 din.": "Stigla tetka iz Beča, a kofer jedva staje u lift. Naplati 200 din.",
-"The old Yugo started first time. Then it stopped. Pay 50 din for the tow.": "Stari Jugo upalio iz prve. Pa stao. Plati 50 din za šlepanje.",
+"The old car started first time. Then it stopped. Pay 50 din for the tow.": "Stari auto upalio iz prve. Pa stao. Plati 50 din za šlepanje.",
 "Someone finally bought the wardrobe that survived three moves. Collect 50 din.": "Neko je konačno kupio orman koji je preživeo tri selidbe. Naplati 50 din.",
-"The lady on the first floor knows everyone. Keep this card: one word from her gets you out of jail once.": "Komšinica s prvog sprata zna svakoga. Čuvaj ovu kartu: njena reč te jednom vadi iz zatvora.",
-"A barbecue on the balcony, smoke up to the fifth floor. Go to jail, and START will have to wait.": "Roštilj na terasi, dim do petog sprata. Idi u zatvor, a START nek pričeka.",
+"The lady on the first floor knows everyone. Keep this card: one word from her gets you out of custody once.": "Komšinica s prvog sprata zna svakoga. Čuvaj ovu kartu: njena reč te jednom vadi iz pritvora.",
+"A barbecue on the balcony, smoke up to the fifth floor. Into custody you go, and START will have to wait.": "Roštilj na terasi, dim do petog sprata. Idi u pritvor, a START nek pričeka.",
 "Your sarma wins the block cook-off. The judges asked for seconds, then thirds. Collect 100 din.": "Tvoja sarma je najbolja u zgradi. Žiri je tražio repete, pa još jedan. Naplati 100 din.",
 "The sofa gives back ten years of small change. Collect 20 din and one sock.": "Kauč vraća sitniš iz poslednjih deset godina. Naplati 20 din i jednu čarapu.",
 "Slava at your place! The guests bring coffee, ratluk and envelopes. Collect 10 din from every player.": "Slava je kod tebe! Gosti nose kafu, ratluk i koverte. Naplati 10 din od svakog igrača.",
@@ -773,7 +801,7 @@ export const SR_PATTERNS = [
 ["Rent collected: {} din", "Naplaćena kirija: {1} din"],
 ["for {} din instead of {} din", "za {1} din umesto {2} din"],
 ["Laws passed: {}", "Izglasani zakoni: {1}"],
-["Turns started in jail: {}", "Potezi započeti u zatvoru: {1}"],
+["Turns started in custody: {}", "Potezi započeti u pritvoru: {1}"],
 ["Doubles rolled: {}", "Bačene duple: {1}"],
 ["Buildings built: {}", "Sagrađene zgrade: {1}"],
 ["Tax paid: {} din", "Plaćen porez: {1} din"],
@@ -862,12 +890,12 @@ export const SR_PATTERNS = [
 "{1} je bankrotirao!"
 ],
 [
-"🅿️ {} won the Free Parking jackpot: {}!",
-"🅿️ {1} osvaja džekpot besplatnog parkinga: {2}!"
+"☕ {} won the Kafana jackpot: {}!",
+"☕ {1} osvaja kafanski džekpot: {2}!"
 ],
 [
-"🅿️ Free Parking jackpot: {}",
-"🅿️ Džekpot besplatnog parkinga: {1}"
+"☕ Kafana jackpot: {}",
+"☕ Kafanski džekpot: {1}"
 ],
 [
 "Remove {}? Their properties go back to the bank.",
@@ -894,8 +922,8 @@ export const SR_PATTERNS = [
 "Nazad {1} do: {2}"
 ],
 [
-"You're in jail (try {} of {}). Roll doubles to get out, or pay.",
-"U zatvoru si (pokušaj {1} od {2}). Baci duple da izađeš, ili plati."
+"You're in custody (try {} of {}). Roll doubles to get out, or pay.",
+"U pritvoru si (pokušaj {1} od {2}). Baci duple da izađeš, ili plati."
 ],
 [
 "Pay {}",
@@ -982,8 +1010,8 @@ export const SR_PATTERNS = [
 "kirija {1} igraču {2}"
 ],
 [
-"tax {}",
-"porez {1}"
+"pay {}",
+"plati {1}"
 ],
 [
 "collect {}",
@@ -994,16 +1022,16 @@ export const SR_PATTERNS = [
 "džekpot {1}"
 ],
 [
-"visiting fee {}",
+"passing-by fee {}",
 "taksa za posetu {1}"
 ],
 [
-"Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with {} saying yes, and the proposer earns {}.",
-"Nomicopoly: na svom potezu možeš predložiti jednu promenu. Svi glasaju; prolazi kad je za: {1}, a predlagač dobija {2}."
+"Skupština: on your turn you may propose one change. Everyone votes; it passes with {} saying yes, and the proposer earns {}.",
+"Skupština: na svom potezu možeš predložiti jednu promenu. Svi glasaju; prolazi kad je za: {1}, a predlagač dobija {2}."
 ],
 [
-"Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with {} saying yes.",
-"Nomicopoly: na svom potezu možeš predložiti jednu promenu. Svi glasaju; prolazi kad je za: {1}."
+"Skupština: on your turn you may propose one change. Everyone votes; it passes with {} saying yes.",
+"Skupština: na svom potezu možeš predložiti jednu promenu. Svi glasaju; prolazi kad je za: {1}."
 ],
 [
 ": {} → {}",
@@ -1066,8 +1094,8 @@ export const SR_PATTERNS = [
 "{1} je GAZDA!"
 ],
 [
-"· {} players · Nomicopoly",
-"· {1} igrača · Nomicopoly"
+"· {} players · Skupština",
+"· {1} igrača · Skupština"
 ],
 [
 "· {} players",
@@ -1230,20 +1258,20 @@ export const SR_PATTERNS = [
 "{1} dobija bonus za duple: {2}."
 ],
 [
-"{} rolled {}+{} — doubles! Out of jail.",
-"{1} je bacio {2}+{3} — duple! Izlazi iz zatvora."
+"{} rolled {}+{} — doubles! Out of custody.",
+"{1} je bacio {2}+{3} — duple! Izlazi iz pritvora."
 ],
 [
 "{} rolled {}+{}. Last try failed — pays {} bail.",
 "{1} je bacio {2}+{3}. Poslednji pokušaj nije uspeo — plaća kauciju {4}."
 ],
 [
-"{} rolled {}+{}. Still in jail (try {}/{}).",
-"{1} je bacio {2}+{3}. I dalje u zatvoru (pokušaj {4}/{5})."
+"{} rolled {}+{}. Still in custody (try {}/{}).",
+"{1} je bacio {2}+{3}. I dalje u pritvoru (pokušaj {4}/{5})."
 ],
 [
-"{} rolled doubles three times in a row — straight to jail!",
-"{1} je bacio duple tri puta zaredom — pravo u zatvor!"
+"{} rolled doubles three times in a row — straight into custody!",
+"{1} je bacio duple tri puta zaredom — pravo u pritvor!"
 ],
 [
 "{} rolled {}+{} — doubles, roll again after this.",
@@ -1294,12 +1322,12 @@ export const SR_PATTERNS = [
 "{1} je stao tačno na START: još {2}!"
 ],
 [
-"Prisons are abolished — {} stays free!",
-"Zatvori su ukinuti — {1} ostaje slobodan!"
+"Custody is abolished — {} stays free!",
+"Pritvor je ukinut — {1} ostaje slobodan!"
 ],
 [
-"{} goes to jail.",
-"{1} ide u zatvor."
+"{} is taken into custody.",
+"{1} ide u pritvor."
 ],
 [
 "⚔️ Casus belli! {} takes {} from {}.",
@@ -1322,8 +1350,8 @@ export const SR_PATTERNS = [
 "{1} baca {2}+{3} za preduzeće."
 ],
 [
-"{} is in jail and can't collect rent for {} — by law!",
-"{1} je u zatvoru i po zakonu ne može da naplati kiriju za {2}!"
+"{} is in custody and can't collect rent for {} — by law!",
+"{1} je u pritvoru i po zakonu ne može da naplati kiriju za {2}!"
 ],
 [
 "{} pays {} rent to {} for {}.",
@@ -1342,12 +1370,12 @@ export const SR_PATTERNS = [
 "{1} dobija turističku subvenciju: {2}."
 ],
 [
-"🅿️ {} lands on Free Parking and wins the jackpot: {}!",
-"🅿️ {1} staje na besplatan parking i osvaja džekpot: {2}!"
+"☕ {} drops into the Kafana and wins the jackpot: {}!",
+"☕ {1} svraća u kafanu i osvaja džekpot: {2}!"
 ],
 [
-"{} pays the jail visiting fee: {}.",
-"{1} plaća taksu za posetu zatvoru: {2}."
+"{} pays the passing-by fee: {}.",
+"{1} plaća taksu za prolaz: {2}."
 ],
 [
 "{} is {} in debt!",
@@ -1398,8 +1426,8 @@ export const SR_PATTERNS = [
 "{1} je platio kauciju {2} i slobodan je."
 ],
 [
-"{} used a jail pass.",
-"{1} koristi propusnicu i izlazi iz zatvora."
+"{} used a release pass.",
+"{1} koristi propusnicu i izlazi iz pritvora."
 ],
 [
 "{} built a hotel on {}.",
@@ -1546,12 +1574,12 @@ export const SR_PATTERNS = [
 "Zakon o transparentnosti: sponzor {1} plaća {2} banci."
 ],
 [
-"{} walks out of the abolished prison.",
-"{1} izlazi iz ukinutog zatvora."
+"{} walks out of the abolished cells.",
+"{1} izlazi iz ukinutog pritvora."
 ],
 [
-"The Free Parking pot ({}) goes back to the bank.",
-"Kasa besplatnog parkinga ({1}) vraća se banci."
+"The Kafana pot ({}) goes back to the bank.",
+"Kafanska kasa ({1}) vraća se banci."
 ],
 [
 "{} receives the lawmaker bonus: {}.",
@@ -1566,8 +1594,8 @@ export const SR_PATTERNS = [
 "❌ {1} odbijen ({2}–{3}, potrebno {4})."
 ],
 [
-"Free Parking → {}",
-"Besplatan parking → {1}"
+"Kafana → {}",
+"Kafana → {1}"
 ],
 [
 "{} is bankrupt",

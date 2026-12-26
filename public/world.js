@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { isCyrillic, translit } from './i18n.js';
 import { ICONS, NAME_FONT, roundRect, fitText, CARD_TEXT } from './icons.js';
 import { buildScenery } from './scenery.js';
 
@@ -340,7 +341,7 @@ export const KULA_LEDS = {
   white: { mat: new THREE.MeshBasicMaterial({ color: '#ffffff' }), on: new THREE.Color('#ffffff') },
 };
 
-function kulaBeograd() { // twisted tower at Beograd na vodi
+function kulaBeograd() { // twisted tower at the riverside
   const g = new THREE.Group();
   const glass = mat('#9fc3d9', { roughness: 0.15, metalness: 0.55 });
   const N = 26;
@@ -673,7 +674,7 @@ export function buildCity(scene) {
     }
   }
 
-  // Beograd na vodi along the Sava
+  // the riverside along the Sava
   const kula = kulaBeograd();
   const kz = 0.95, kx = bankR(kz) + 0.33;
   kula.position.set(kx, LAND_TOP, kz);
@@ -1453,8 +1454,8 @@ export function buildEnvironment(scene, renderer, preset = 'terrace') {
 
 // ---------- card decks lying on the table ----------
 const DECK_STYLE = {
-  chance: { color: '#f08a24', dark: '#b85e0c', title: 'ŠANSA', icon: 'question' },
-  chest: { color: '#2e7db5', dark: '#1d5480', title: 'OPŠTINSKA KASA', icon: 'chest' },
+  chance: { color: '#3a9db2', dark: '#1f6476', title: 'PROMAJA', icon: 'wind' },
+  chest: { color: '#c4713a', dark: '#8a4420', title: 'KOMŠILUK', icon: 'flats' },
 };
 
 function cardBack(kind) {
@@ -1470,7 +1471,7 @@ function cardBack(kind) {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     ICONS[st.icon](c, 150);
     c.restore();
-    c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `700 ${kind === 'chance' ? 52 : 36}px ${NAME_FONT}`;
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = `700 52px ${NAME_FONT}`;
     c.fillText(st.title, w / 2, h - 80);
   });
 }
@@ -1482,8 +1483,8 @@ export function cardFront(kind, text = '') {
     c.fillStyle = '#fffdf4'; c.fillRect(0, 0, w, h);
     c.fillStyle = st.color; roundRect(c, 16, 16, w - 32, 80, 12); c.fill();
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = `700 ${kind === 'chance' ? 46 : 34}px ${NAME_FONT}`;
-    c.fillText(st.title, w / 2, 57);
+    c.font = `700 46px ${NAME_FONT}`;
+    c.fillText(isCyrillic() ? translit(st.title) : st.title, w / 2, 57);
     c.save(); c.translate(w / 2, 165); ICONS[st.icon](c, 110); c.restore();
     c.fillStyle = '#2a2a2a';
     const { lines, lh } = fitText(c, text, CARD_TEXT.w, CARD_TEXT.h, CARD_TEXT);

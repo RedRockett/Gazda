@@ -2,7 +2,7 @@
 // jail and bankruptcy. Every effect works on a BoardScene (`s`) and returns a promise that resolves
 // when the part the game should wait for is over (lingering fades continue on their own).
 import * as THREE from 'three';
-import { TILES, JAIL_INDEX, GROUP_TILES } from '/shared/board.js';
+import { TILES, JAIL_INDEX, PARKING_INDEX, GROUP_TILES } from '/shared/board.js';
 import { BOARD_Y, CITY_HALF } from './world.js';
 import { LAW_BY_KEY, lawText } from '/shared/laws.js';
 import { tileGeom } from './scene.js';
@@ -49,7 +49,7 @@ function dispose(obj, s) {
 // where a player, the bank or the pot is on the table right now
 export function spotOf(s, who, lift = 0.45) {
   if (who === 'bank' || who == null) return BANK.clone();
-  if (who === 'pot') { const g = tileGeom(20); return new THREE.Vector3(g.x, BOARD_Y + 0.3, g.z); }
+  if (who === 'pot') { const g = tileGeom(PARKING_INDEX); return new THREE.Vector3(g.x, BOARD_Y + 0.3, g.z); }
   const tk = s.tokens.get(who);
   if (tk) return tk.mesh.position.clone().add(new THREE.Vector3(0, lift, 0));
   const p = s.state?.players.find((q) => q.id === who);
@@ -448,10 +448,10 @@ export function salary(s, e) {
 
 export async function jackpot(s, e) {
   const color = '#f2c14e';
-  const from = tileSpot(20, 0.25);
+  const from = tileSpot(PARKING_INDEX, 0.25);
   s.focusOn?.([() => from.clone(), () => spotOf(s, e.to, 0)]);
-  beam(s, 20, color, 3000);
-  const b = banner(s, tileSpot(20, 1.6), { title: 'JACKPOT!', amount: din(e.amount), line: `Free Parking → ${nameOf(s, e.to)}`, color: '#c99a1d' });
+  beam(s, PARKING_INDEX, color, 3000);
+  const b = banner(s, tileSpot(PARKING_INDEX, 1.6), { title: 'JACKPOT!', amount: din(e.amount), line: `Kafana → ${nameOf(s, e.to)}`, color: '#c99a1d' });
   sfx.jackpot();
   celebrate(s, '#f2c14e', { rockets: 6, extra: ['#fff3c4', '#ffb300'] });
   confetti(s, from.clone().setY(BOARD_Y + 0.4), ['#f2c14e', '#fff3c4', '#e53935', '#1e88e5', '#ffffff'], { n: 120, power: 4 });
@@ -651,7 +651,7 @@ const ownsSet = (s, pid, tile) => {
   return TILES[tile]?.type === 'property' && GROUP_TILES[g].every((i) => s.state.owners[i] === pid);
 };
 
-// ---------- Nomicopoly ----------
+// ---------- Skupština ----------
 export async function lawResult(s, e) {
   const law = LAW_BY_KEY[e.law];
   const color = e.passed ? colorOf(s, e.pid) : '#8a8178';

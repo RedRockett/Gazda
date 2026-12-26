@@ -52,9 +52,9 @@ function newGame({ start = true, settings = {} } = {}) {
   g.turn.idx = 1; g.turn.phase = 'buy'; g.turn.pending = street;
   botStep(g);
   ok(g.owners[street] === b.id, 'buys a street they can easily afford');
-  g.turn.phase = 'buy'; g.turn.pending = 39; b.money = 500;
+  g.turn.phase = 'buy'; g.turn.pending = 35; b.money = 500;
   botStep(g);
-  ok(g.owners[39] === null, 'passes on one that would leave them short');
+  ok(g.owners[35] === null, 'passes on one that would leave them short');
   if (g.auction) { botStep(g); ok(g.auction.bidderId === null, 'does not bid for them'); g.finishAuction(); g.flush(); }
   ok(g.turn.phase === 'done' || g.turn.phase === 'roll', 'turn carries on after the auction');
   g.turn.phase = 'done'; g.turn.again = false; botStep(g);

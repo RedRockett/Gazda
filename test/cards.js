@@ -1,7 +1,7 @@
-// Šansa and Opštinska kasa: what every card does, the balance of the decks, and texts that exist in
+// Promaja and Komšiluk: what every card does, the balance of the decks, and texts that exist in
 // Serbian and fit on the card. Run with: node test/cards.js
 import { Game } from '../game/engine.js';
-import { CHANCE, CHEST, TILES, STATIONS, UTILITIES, JAIL_INDEX, RULES } from '../shared/board.js';
+import { CHANCE, CHEST, TILES, STATIONS, UTILITIES, JAIL_INDEX, BOARD_SIZE, RULES } from '../shared/board.js';
 import { SR } from '../public/i18n-sr.js';
 import { fitText, CARD_TEXT } from '../public/icons.js';
 import { loadTranslator } from './i18n-node.js';
@@ -38,14 +38,14 @@ for (const [name, list] of Object.entries(DECKS)) list.forEach((card, i) => {
   const say = `${name} ${i} (${card.kind})`;
   let r, good;
   switch (card.kind) {
-    case 'advance': r = draw(name, i, { pos: 38 }); good = r.moves[0].to === card.to && r.gain >= (card.to < 38 ? 200 : 0) && r.g.log.some((l) => l.includes(card.text)); break;
+    case 'advance': r = draw(name, i, { pos: BOARD_SIZE - 2 }); good = r.moves[0].to === card.to && r.gain >= (card.to < BOARD_SIZE - 2 ? RULES.goSalary : 0) && r.g.log.some((l) => l.includes(card.text)); break;
     case 'nearest': {
       const all = card.target === 'station' ? STATIONS : UTILITIES;
-      good = [7, 22, 36].every((pos) => {
+      good = [7, 20, BOARD_SIZE - 2].every((pos) => {
         const want = all.find((x) => x > pos) ?? all[0];
         const q = draw(name, i, { pos, setup: ({ g, others }) => { g.owners[want] = others[0].id; } });
-        const paid = q.others[0].money - 1500;
-        return q.p.pos === want && (card.target === 'station' ? paid === 50 : paid >= 20 && paid % 10 === 0);
+        const paid = q.others[0].money - RULES.startMoney;
+        return q.p.pos === want && (card.target === 'station' ? paid === 2 * RULES.stationRent[0] : paid >= 20 && paid % 10 === 0);
       });
       break;
     }
@@ -55,12 +55,12 @@ for (const [name, list] of Object.entries(DECKS)) list.forEach((card, i) => {
     }
     case 'jailfree': r = draw(name, i); good = r.p.jailCards.length === 1 && !r.g.decks[name].includes(i); break;
     // the space it moves to may have its own effect, so only the first move is checked
-    case 'back': good = draw(name, i, { pos: 22 }).moves[0].to === 22 - card.n && draw(name, i, { pos: 1 }).moves[0].to === (41 - card.n) % 40; break;
-    case 'forward': r = draw(name, i, { pos: 41 - card.n }); good = r.moves[0].to === 1 && r.gain === 200 && draw(name, i, { pos: 22 }).moves[0].to === 22 + card.n; break;
-    case 'jail': r = draw(name, i, { pos: 36 }); good = r.p.inJail && r.p.pos === JAIL_INDEX && r.gain === 0; break;
+    case 'back': good = draw(name, i, { pos: 22 }).moves[0].to === 22 - card.n && draw(name, i, { pos: 1 }).moves[0].to === (BOARD_SIZE + 1 - card.n) % BOARD_SIZE; break;
+    case 'forward': r = draw(name, i, { pos: BOARD_SIZE + 1 - card.n }); good = r.moves[0].to === 1 && r.gain === RULES.goSalary && draw(name, i, { pos: 22 }).moves[0].to === 22 + card.n; break;
+    case 'jail': r = draw(name, i, { pos: 30 }); good = r.p.inJail && r.p.pos === JAIL_INDEX && r.gain === 0; break;
     case 'repairs': good = draw(name, i, { setup: own }).gain === -(3 * card.house + card.hotel) && draw(name, i).gain === 0; break;
-    case 'payeach': r = draw(name, i); good = r.gain === -2 * card.amount && r.others.every((q) => q.money === 1500 + card.amount); break;
-    case 'collecteach': r = draw(name, i); good = r.gain === 2 * card.amount && r.others.every((q) => q.money === 1500 - card.amount); break;
+    case 'payeach': r = draw(name, i); good = r.gain === -2 * card.amount && r.others.every((q) => q.money === RULES.startMoney + card.amount); break;
+    case 'collecteach': r = draw(name, i); good = r.gain === 2 * card.amount && r.others.every((q) => q.money === RULES.startMoney - card.amount); break;
     case 'perproperty': good = draw(name, i, { setup: own }).gain === 3 * card.amount && draw(name, i).gain === 0
       && draw(name, i, { setup: own, laws: { cardPct: 200 } }).gain === 6 * card.amount && draw(name, i, { setup: own, laws: { cardPct: 0 } }).gain === 0; break;
     default: good = false;
@@ -110,11 +110,11 @@ for (const c of all) {
     quiet(f.fits && t.length <= 130, `${l}: fits on the card (${t.length} letters, ${f.size}px): ${t}`);
   }
   // the log line and the pop-up go through the same translator
-  const line = lat.tr(`Ana drew Šansa: “${c.text}”`);
+  const line = lat.tr(`Ana drew Promaja: “${c.text}”`);
   quiet(line.includes(SR[c.text]) && line.startsWith('Ana izvlači'), `log line in Serbian: ${line}`);
 }
 ok(smallest >= 19, `every text fits the 3D card in English, Latin and Cyrillic (smallest letters ${smallest}px of ${CARD_TEXT.max})`);
-for (const s of ['Ana collects 30 din for 3 properties.', 'Ana collects 10 din for 1 property.', 'Ana pays 15 din for 3 properties.', 'Ana pays 5 din for 1 property.', 'Ana used a jail pass.', 'You have no jail pass.']) quiet(lat.tr(s) !== s, `not translated: ${s}`);
+for (const s of ['Ana collects 30 din for 3 properties.', 'Ana collects 10 din for 1 property.', 'Ana pays 15 din for 3 properties.', 'Ana pays 5 din for 1 property.', 'Ana used a release pass.', 'You have no release pass.']) quiet(lat.tr(s) !== s, `not translated: ${s}`);
 ok(RULES.currency === 'din', 'amounts are in din');
 
 console.log(failures ? `\n${failures} FAILED` : '\nall card checks passed');

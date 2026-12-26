@@ -10,7 +10,7 @@ import { isCyrillic } from './i18n.js';
 import * as FX from './fx.js';
 import { sfx } from './sfx.js';
 
-const W = 1, C = 1.6, BAND = C * 0.23; // same tile sizes as scene.js
+const W = 1.125, C = 1.6, BAND = C * 0.23; // same tile sizes as scene.js
 const GOLD = '#efb93f';
 
 // ---------- small geometry kit: painted parts merged into one geometry ----------
@@ -120,11 +120,11 @@ function barrierGeometry() { // a red-and-white road barrier with a padlock
 // ---------- textures ----------
 const tex = (cv) => { const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
 function frameTexture(draw) {
-  const cv = document.createElement('canvas'); cv.width = 320; cv.height = 512; // 320 px per unit
+  const cv = document.createElement('canvas'); cv.width = 360; cv.height = 512; // 320 px per unit
   draw(cv.getContext('2d'));
   return tex(cv);
 }
-const ring = (x, inset, width, style) => { x.strokeStyle = style; x.lineWidth = width; const k = inset + width / 2; x.strokeRect(k, k, 320 - 2 * k, 512 - 2 * k); };
+const ring = (x, inset, width, style) => { x.strokeStyle = style; x.lineWidth = width; const k = inset + width / 2; x.strokeRect(k, k, 360 - 2 * k, 512 - 2 * k); };
 const ownerFrame = () => frameTexture((x) => {
   for (let k = 0; k < 22; k++) ring(x, 11 + k * 1.7, 1.8, `rgba(255,255,255,${0.62 * (1 - k / 22) ** 1.6})`); // soft glow inwards
   ring(x, 2, 11, '#ffffff');
@@ -190,8 +190,8 @@ export class Streets {
       polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), n, false, 1);
     make('frame', flat, glow(ownerFrame(), 2), n, false, 2);
     make('gold', flat, this.gold, n, false, 3);
-    make('bar', new THREE.CapsuleGeometry(0.068, 0.72, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.62, 1), this.bar, n, true);
-    const cap = [-1, 1].map((s) => new THREE.CapsuleGeometry(0.076, 0.05, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.72, 1).translate(s * 0.37, 0, 0));
+    make('bar', new THREE.CapsuleGeometry(0.068, 0.82, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.62, 1), this.bar, n, true);
+    const cap = [-1, 1].map((s) => new THREE.CapsuleGeometry(0.076, 0.05, 4, 12).rotateZ(Math.PI / 2).scale(1, 0.72, 1).translate(s * 0.42, 0, 0));
     cap.push(new THREE.SphereGeometry(0.07, 12, 8).scale(1, 0.95, 1).translate(0, 0.01, 0));
     make('caps', mergeGeometries(cap), caps, n, true);
     make('barrier', barrierGeometry(), walls, n, true);

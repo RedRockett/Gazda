@@ -1,5 +1,7 @@
 // Game speed (match option). One place for every clock, shared by the server and the browser, so the
 // computer players wait exactly as long as the pictures on screen take, and everyone sees the same pace.
+import { BOARD_SIZE as N } from './board.js';
+
 export const TEMPO = {
   // anim: dice, walking, payments…   read: things with words on them (cards, laws)
   // think: a computer player's pause before the next step   auction/extend/vote/people: clocks in ms
@@ -15,7 +17,7 @@ export const setSpeed = (speed) => { speedNow = speed; };
 export const animScale = (kind = 'anim') => (globalThis.__animScale || 1) * tempo(speedNow)[kind];
 
 // Server side: roughly how long the browser needs to play one event (they play one after another).
-const steps = (e) => (e.mode === 'back' ? e.from - e.to + 40 : e.to - e.from + 40) % 40;
+const steps = (e) => (e.mode === 'back' ? e.from - e.to + N : e.to - e.from + N) % N;
 export function eventMs(e, speed) {
   const T = tempo(speed), a = (ms) => ms * T.anim, r = (ms) => ms * T.read;
   switch (e.type) {

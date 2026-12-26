@@ -96,7 +96,7 @@ function playGame() {
     check(g, `step ${steps}`);
     if (Math.random() < 0.3) randomSideAction(g);
     if (g.status !== 'playing') break;
-    // Nomicopoly: random proposals and votes
+    // Skupština: random proposals and votes
     if (g.settings.nomic && !g.vote && Math.random() < 0.08) {
       const law = LAWS[Math.floor(Math.random() * LAWS.length)];
       act(g, p, { type: 'propose', law: law.key, value: law.choices[Math.floor(Math.random() * law.choices.length)] });

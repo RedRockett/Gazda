@@ -1,10 +1,10 @@
 // 3D board, tokens, buildings and card animation (Three.js).
 // Dice rolls are shown separately in a full-screen overlay (dice.js).
 import * as THREE from 'three';
-import { isCyrillic, translit } from './i18n.js';
+import { isCyrillic, translit, tr } from './i18n.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { TILES, GROUPS, JAIL_INDEX } from '/shared/board.js';
+import { TILES, GROUPS, JAIL_INDEX, PARKING_INDEX, BOARD_SIZE, RULES } from '/shared/board.js';
 import { BOARD_Y, CITY_HALF, buildCity, buildEnvironment, buildDecks, cardFront } from './world.js';
 import { ICONS, roundRect, wrapText, poly } from './icons.js';
 import { createCinema } from './cinema.js';
@@ -15,32 +15,32 @@ import { Streets } from './streetlife.js';
 import { sfx } from './sfx.js';
 import { animScale } from '/shared/tempo.js';
 
-// Board geometry (world units). Corners are 1.6 wide, normal tiles 1.0.
-const W = 1, C = 1.6, H = (2 * C + 9 * W) / 2; // half board size = 6.1
+// Board geometry (world units): four corners with SIDE spaces between them. The board stays 12.2 wide.
+const H = 6.1, C = 1.6, SIDE = BOARD_SIZE / 4 - 1, W = (2 * H - 2 * C) / SIDE;
 const TEX = 3072; // board texture layout size (drawing coordinates)
 // Real texture size: sharper on desktops, lighter on phones.
 const TEX_REAL = typeof window !== 'undefined' && Math.max(window.screen?.width || 0, window.innerWidth) * (window.devicePixelRatio || 1) > 1400 ? 4096 : 3072;
 const U = TEX / (2 * H); // pixels per world unit
 const NAME_FONT = '"Oswald", "Arial Narrow", Arial, sans-serif';
 const BODY_FONT = '"Inter", Arial, sans-serif';
-const INK = '#20302a';
-const LINE = '#2d5a3d';
+const INK = '#1d2b3a';
+const LINE = '#2b4257';
+const inkOn = (hex) => { const c = new THREE.Color(hex); return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b > 0.3 ? INK : '#ffffff'; };
 
 // Centre, size and orientation of every tile. Play goes clockwise:
-// START (bottom right) → left along the bottom → up the left side → along the top → down the right side.
+// START (bottom left) → up the left side → along the top → down the right side → back along the bottom.
 export function tileGeom(i) {
-  const corner = { 0: [H - C / 2, H - C / 2], 10: [-H + C / 2, H - C / 2], 20: [-H + C / 2, -H + C / 2], 30: [H - C / 2, -H + C / 2] };
-  if (corner[i]) {
-    const [x, z] = corner[i];
-    return { x, z, sx: C, sz: C, corner: true, inward: [-Math.sign(x), -Math.sign(z)], along: [1, 0], angle: { 0: -Math.PI / 4, 10: Math.PI / 4, 20: (3 * Math.PI) / 4, 30: (-3 * Math.PI) / 4 }[i] };
+  const side = Math.floor(i / (SIDE + 1)), k = i % (SIDE + 1);
+  if (k === 0) {
+    const [sx, sz] = [[-1, 1], [-1, -1], [1, -1], [1, 1]][side];
+    return { x: sx * (H - C / 2), z: sz * (H - C / 2), sx: C, sz: C, corner: true, inward: [-sx, -sz], along: [1, 0], angle: [1, 3, -3, -1][side] * (Math.PI / 4) };
   }
-  const side = Math.floor(i / 10), k = i % 10;
   const off = C + (k - 0.5) * W;
   switch (side) {
-    case 0: return { x: H - off, z: H - C / 2, sx: W, sz: C, inward: [0, -1], along: [1, 0], angle: 0 };
-    case 1: return { x: -H + C / 2, z: H - off, sx: C, sz: W, inward: [1, 0], along: [0, 1], angle: Math.PI / 2 };
-    case 2: return { x: -H + off, z: -H + C / 2, sx: W, sz: C, inward: [0, 1], along: [1, 0], angle: Math.PI };
-    default: return { x: H - C / 2, z: -H + off, sx: C, sz: W, inward: [-1, 0], along: [0, 1], angle: -Math.PI / 2 };
+    case 0: return { x: -H + C / 2, z: H - off, sx: C, sz: W, inward: [1, 0], along: [0, 1], angle: Math.PI / 2 };
+    case 1: return { x: -H + off, z: -H + C / 2, sx: W, sz: C, inward: [0, 1], along: [1, 0], angle: Math.PI };
+    case 2: return { x: H - C / 2, z: -H + off, sx: C, sz: W, inward: [-1, 0], along: [0, 1], angle: -Math.PI / 2 };
+    default: return { x: H - off, z: H - C / 2, sx: W, sz: C, inward: [0, -1], along: [1, 0], angle: 0 };
   }
 }
 
@@ -54,7 +54,7 @@ function tileAt(x, z) {
 
 // Direction of travel on a tile (towards the next tile), as a Y rotation for tokens.
 function headingAt(i) {
-  const a = tileGeom(i), b = tileGeom((i + 1) % 40);
+  const a = tileGeom(i), b = tileGeom((i + 1) % BOARD_SIZE);
   return Math.atan2(-(b.z - a.z), b.x - a.x);
 }
 
@@ -78,10 +78,10 @@ function drawBoardTexture() {
 
   // paper
   const g = ctx.createRadialGradient(TEX / 2, TEX / 2, TEX * 0.2, TEX / 2, TEX / 2, TEX * 0.75);
-  g.addColorStop(0, '#dcefd3'); g.addColorStop(1, '#cde5c2');
+  g.addColorStop(0, '#2d566e'); g.addColorStop(1, '#1c3b50');
   ctx.fillStyle = g; ctx.fillRect(0, 0, TEX, TEX);
   for (let i = 0; i < 60000; i++) {
-    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(40,70,40,0.05)';
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(5,20,35,0.07)';
     ctx.fillRect(Math.random() * TEX, Math.random() * TEX, 2, 2);
   }
 
@@ -97,13 +97,13 @@ function drawBoardTexture() {
     if (big) {
       ctx.font = `700 132px ${NAME_FONT}`;
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '22px';
-      ctx.fillStyle = '#7a1d22'; ctx.fillText('GAZDA', 5, 7);
-      ctx.fillStyle = '#c6363c'; ctx.fillText('GAZDA', 0, 0);
+      ctx.fillStyle = '#0f2433'; ctx.fillText('GAZDA', 5, 7);
+      ctx.fillStyle = '#f2c14e'; ctx.fillText('GAZDA', 0, 0);
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
     } else {
       ctx.font = `500 46px ${NAME_FONT}`;
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '12px';
-      ctx.fillStyle = '#4f6e5b'; ctx.fillText('KUPI · GRADI · NAPLATI', 0, 0);
+      ctx.fillStyle = '#c3d6df'; ctx.fillText('KUPI · GRADI · NAPLATI', 0, 0);
       if (ctx.letterSpacing !== undefined) ctx.letterSpacing = '0px';
     }
     ctx.restore();
@@ -123,7 +123,8 @@ function drawBoardTexture() {
 }
 
 // Long one-word names are split where the word itself joins, or they'd be tiny on the board
-const SPLIT = { PETROVARADIN: 'PETRO- VARADIN', ELEKTROPRIVREDA: 'ELEKTRO- PRIVREDA' };
+const SPLIT = { PETROVARADIN: 'PETRO- VARADIN' };
+const TILE_ICON = { '🚆': 'train', '🚌': 'bus', '✈️': 'plane', '⚡': 'bolt', '💧': 'drop', '📶': 'signal' };
 
 // Text as large as fits a box: tries every size and line split, and may squeeze letters a little
 // (long single words like PETROVARADIN stay tall that way). `y` is the middle of the box.
@@ -150,48 +151,48 @@ function drawTile(ctx, i, px) {
 
   ctx.rotate(g.angle);
   const w = W * U, h = C * U; // local frame: width along the edge, "up" = towards the board centre
+  const paper = { chance: '#d9eff3', chest: '#f7e0c8', tax: '#efe6d6' }[t.type] || '#fbf4e4';
+  ctx.fillStyle = paper; ctx.fillRect(-w / 2, -h / 2, w, h);
   ctx.strokeStyle = LINE; ctx.lineWidth = 5;
   ctx.strokeRect(-w / 2, -h / 2, w, h);
+  ctx.fillStyle = INK;
   // the name fills the space between `top` and `bottom`; the price sits along the outer edge
-  const name = (top, bottom, max) => fitText(ctx, SPLIT[t.name.toUpperCase()] || t.name.toUpperCase(), { y: (top + bottom) / 2, maxW: w - 32, maxH: bottom - top, max });
-  const price = (txt) => { ctx.fillStyle = INK; fitText(ctx, txt, { y: h / 2 - 38, maxW: w - 40, maxH: 60, max: 44, font: BODY_FONT, squeeze: 1 }); };
+  const name = (top, bottom, max, side = 32) => fitText(ctx, SPLIT[t.name.toUpperCase()] || t.name.toUpperCase(), { y: (top + bottom) / 2, maxW: w - side, maxH: bottom - top, max });
+  const price = (txt) => { ctx.fillStyle = INK; fitText(ctx, txt, { y: h / 2 - 34, maxW: w - 40, maxH: 60, max: 46, font: BODY_FONT, squeeze: 1 }); };
 
   switch (t.type) {
     case 'property': {
-      const band = h * 0.23, col = GROUPS[t.group].color;
-      const bg = ctx.createLinearGradient(0, -h / 2, 0, -h / 2 + band);
-      bg.addColorStop(0, col); bg.addColorStop(1, shade(col, -0.18));
-      ctx.fillStyle = bg; ctx.fillRect(-w / 2, -h / 2, w, band);
-      ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(-w / 2, -h / 2, w, 6);
-      ctx.strokeRect(-w / 2, -h / 2, w, band);
-      ctx.fillStyle = INK;
-      name(-h / 2 + band + 12, h / 2 - 76, 58);
+      // towards the centre: an empty building plot, pegged out with string; below it the street sign
+      const plot = h * 0.23, col = GROUPS[t.group].color, c = new THREE.Color(col).lerp(new THREE.Color('#fbf4e4'), 0.62);
+      ctx.fillStyle = `#${c.getHexString()}`; ctx.fillRect(-w / 2 + 2.5, -h / 2 + 2.5, w - 5, plot);
+      ctx.strokeStyle = shade(col, -0.08); ctx.lineWidth = 4; ctx.setLineDash([15, 10]);
+      ctx.strokeRect(-w / 2 + 17, -h / 2 + 15, w - 34, plot - 24); ctx.setLineDash([]);
+      ctx.fillStyle = shade(col, -0.12);
+      for (const x of [-1, 1]) for (const y of [15, plot - 9]) { ctx.beginPath(); ctx.arc(x * (w / 2 - 17), -h / 2 + y, 7, 0, 7); ctx.fill(); }
+      const top = -h / 2 + plot + 12, bottom = h / 2 - 68;
+      ctx.fillStyle = 'rgba(25,30,40,.28)'; roundRect(ctx, -w / 2 + 15, top + 4, w - 28, bottom - top, 20); ctx.fill();
+      ctx.fillStyle = col; roundRect(ctx, -w / 2 + 13, top, w - 26, bottom - top, 20); ctx.fill();
+      ctx.strokeStyle = inkOn(col); ctx.globalAlpha = 0.9; ctx.lineWidth = 4; roundRect(ctx, -w / 2 + 22, top + 9, w - 44, bottom - top - 18, 13); ctx.stroke(); ctx.globalAlpha = 1;
+      ctx.fillStyle = inkOn(col);
+      name(top + 18, bottom - 18, 62, 66);
       price(`${t.price} din`);
       break;
     }
     case 'station':
-      name(-h / 2 + 10, -42, 50);
-      ctx.save(); ctx.translate(0, 38); (t.name.includes('Aerodrom') ? ICONS.plane : ICONS.train)(ctx, 112); ctx.restore();
-      price(`${t.price} din`);
-      break;
     case 'utility':
-      name(-h / 2 + 10, -42, 50);
-      ctx.save(); ctx.translate(0, 38); (t.icon === '⚡' ? ICONS.bolt : ICONS.drop)(ctx, 118); ctx.restore();
+      name(-h / 2 + 14, -38, 52);
+      ctx.save(); ctx.translate(0, 46); ICONS[TILE_ICON[t.icon]](ctx, 128); ctx.restore();
       price(`${t.price} din`);
       break;
     case 'chance':
-      ctx.fillStyle = '#c7660f';
-      fitText(ctx, 'ŠANSA', { y: -h / 2 + 52, maxW: w - 24, maxH: 80, max: 66 });
-      ctx.save(); ctx.translate(0, 48); ICONS.question(ctx, 190); ctx.restore();
-      break;
     case 'chest':
-      ctx.fillStyle = '#1f5f8f';
-      fitText(ctx, 'OPŠTINSKA KASA', { y: -h / 2 + 68, maxW: w - 24, maxH: 116, max: 52 });
-      ctx.save(); ctx.translate(0, 66); ICONS.chest(ctx, 150); ctx.restore();
+      ctx.fillStyle = t.type === 'chance' ? '#1f6476' : '#8a4420';
+      name(-h / 2 + 18, -h / 2 + 96, 60, 24);
+      ctx.save(); ctx.translate(0, 50); (t.type === 'chance' ? ICONS.wind : ICONS.flats)(ctx, 214); ctx.restore();
       break;
     case 'tax':
-      name(-h / 2 + 10, -42, 50);
-      ctx.save(); ctx.translate(0, 42); (t.amount >= 200 ? ICONS.bag : ICONS.ring)(ctx, 118); ctx.restore();
+      name(-h / 2 + 14, -38, 48);
+      ctx.save(); ctx.translate(0, 42); ICONS[t.icon](ctx, 124); ctx.restore();
       price(`Plati ${t.amount} din`);
       break;
     default: break;
@@ -199,56 +200,68 @@ function drawTile(ctx, i, px) {
   ctx.restore();
 }
 
+// Corners are drawn turned towards the centre of the board, inside a square of side s
 function drawCorner(ctx, i, g) {
-  const s = C * U;
-  ctx.strokeStyle = LINE; ctx.lineWidth = 5;
-  ctx.strokeRect(-s / 2, -s / 2, s, s);
-  if (i === 0) {
-    // START: big arrow along the bottom edge pointing left, the direction of play
-    ctx.save(); ctx.rotate(-Math.PI / 4);
-    ctx.font = `700 120px ${NAME_FONT}`;
-    ctx.fillStyle = '#7a1d22'; ctx.fillText('START', 4, -36);
-    ctx.fillStyle = '#c6363c'; ctx.fillText('START', 0, -40);
-    ctx.font = `500 30px ${BODY_FONT}`; ctx.fillStyle = INK;
-    ctx.fillText('Prolaskom uzmi 200 din', 0, 50);
-    ctx.restore();
-    const y = s * 0.34;
-    ctx.fillStyle = '#c6363c';
-    ctx.save(); ctx.translate(0, y);
-    poly(ctx, [[0.42, -0.05], [-0.18, -0.05], [-0.18, -0.13], [-0.44, 0], [-0.18, 0.13], [-0.18, 0.05], [0.42, 0.05]], s);
-    ctx.fill(); ctx.restore();
+  const s = C * U, box = (fill) => { ctx.fillStyle = fill; ctx.fillRect(-s / 2, -s / 2, s, s); };
+  const frame = () => { ctx.strokeStyle = LINE; ctx.lineWidth = 5; ctx.strokeRect(-s / 2, -s / 2, s, s); };
+  const big = (txt, y, size, fill, edge) => {
+    ctx.font = `700 ${size}px ${NAME_FONT}`; ctx.lineJoin = 'round';
+    if (edge) { ctx.strokeStyle = edge; ctx.lineWidth = size * 0.2; ctx.strokeText(txt, 0, y); }
+    ctx.fillStyle = fill; ctx.fillText(txt, 0, y);
+  };
+  if (i === 0) { // a painted road with a chequered start line and chevrons
+    box('#2c8a5a');
+    ctx.save(); ctx.beginPath(); ctx.rect(-s / 2, -s / 2, s, s); ctx.clip(); ctx.rotate(g.angle);
+    const q = 27;
+    for (let r = 0; r < 3; r++) for (let c = -12; c < 12; c++) { ctx.fillStyle = (r + c) & 1 ? '#ffffff' : '#17222c'; ctx.fillRect(c * q, 58 + r * q, q, q); }
+    ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 15; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    for (const y of [-196, -158]) { ctx.beginPath(); ctx.moveTo(-34, y + 26); ctx.lineTo(0, y); ctx.lineTo(34, y + 26); ctx.stroke(); }
+    big('START', -52, 118, '#ffffff', '#1a5a39');
+    ctx.font = `700 32px ${BODY_FONT}`; ctx.fillStyle = '#ffe9a8'; ctx.fillText(`uzmi ${RULES.goSalary} din`, 0, 30);
+    ctx.restore(); frame();
     return;
   }
-  if (i === JAIL_INDEX) {
-    const cell = s * 0.62;
-    const x0 = s / 2 - cell, y0 = -s / 2;
-    ctx.fillStyle = '#f2a03c'; ctx.fillRect(x0, y0, cell, cell);
-    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 8;
-    ctx.strokeRect(x0, y0, cell, cell);
-    ctx.lineWidth = 9; ctx.lineCap = 'round';
-    for (let b = 1; b < 5; b++) {
-      const bx = x0 + (cell * b) / 5;
-      ctx.beginPath(); ctx.moveTo(bx, y0 + 22); ctx.lineTo(bx, y0 + cell - 22); ctx.stroke();
-    }
-    ctx.save(); ctx.translate(x0 + cell / 2, y0 + cell / 2); ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#ffffff'; ctx.font = `700 50px ${NAME_FONT}`;
-    ctx.strokeStyle = '#3a2a1a'; ctx.lineWidth = 6; ctx.strokeText('ZATVOR', 0, 0); ctx.fillText('ZATVOR', 0, 0);
+  if (i === JAIL_INDEX) { // a cell in the inner corner; the strip around it is for those just passing by
+    box('#fbf4e4');
+    const cell = s * 0.62, [ix, iz] = g.inward, cx = ix * (s - cell) / 2, cy = iz * (s - cell) / 2;
+    ctx.fillStyle = '#33506b'; ctx.fillRect(cx - cell / 2, cy - cell / 2, cell, cell);
+    ctx.save(); ctx.beginPath(); ctx.rect(cx - cell / 2, cy - cell / 2, cell, cell); ctx.clip(); ctx.translate(cx, cy);
+    ctx.fillStyle = 'rgba(255,255,255,.07)'; for (let k = -5; k < 6; k += 2) ctx.fillRect(-cell / 2, k * 21, cell, 21);
+    ctx.rotate(g.angle);
+    ctx.strokeStyle = '#a9bccb'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    for (let b = -4; b <= 4; b++) { ctx.beginPath(); ctx.moveTo(b * 38, -cell); ctx.lineTo(b * 38, cell); ctx.stroke(); }
+    ctx.fillStyle = '#ffffff'; roundRect(ctx, -106, -34, 212, 68, 10); ctx.fill();
+    ctx.strokeStyle = '#2f7de0'; ctx.lineWidth = 6; roundRect(ctx, -99, -27, 198, 54, 7); ctx.stroke();
+    big('PRITVOR', 2, 46, '#1d3a5c');
     ctx.restore();
-    ctx.fillStyle = INK; ctx.font = `700 54px ${NAME_FONT}`;
-    ctx.save(); ctx.translate(-s / 2 + 48, -s / 2 + s * 0.32); ctx.rotate(Math.PI / 2); ctx.fillText('SAMO U', 0, 0); ctx.restore();
-    ctx.fillText('POSETI', -s / 2 + s * 0.6, s / 2 - 48);
+    ctx.strokeStyle = LINE; ctx.lineWidth = 7; ctx.strokeRect(cx - cell / 2, cy - cell / 2, cell, cell);
+    const m = s / 2 - s * 0.19; // middle of the strip
+    ctx.fillStyle = INK; ctx.font = `700 50px ${NAME_FONT}`;
+    ctx.save(); ctx.translate(ix * s * 0.12, -iz * m); ctx.rotate(iz > 0 ? Math.PI : 0); ctx.fillText('SAMO', 0, 0); ctx.restore();
+    ctx.save(); ctx.translate(-ix * m, iz * s * 0.1); ctx.rotate(ix < 0 ? -Math.PI / 2 : Math.PI / 2); ctx.fillText('PROLAZIŠ', 0, 0); ctx.restore();
+    frame();
     return;
   }
-  ctx.rotate(g.angle);
-  if (i === 20) {
-    ctx.fillStyle = '#1C4FA0'; ctx.font = `700 56px ${NAME_FONT}`; ctx.fillText('BESPLATAN', 0, -110);
-    ICONS.parking(ctx, 170);
-    ctx.fillStyle = '#1C4FA0'; ctx.fillText('PARKING', 0, 115);
-  } else {
-    ctx.fillStyle = INK; ctx.font = `700 60px ${NAME_FONT}`; ctx.fillText('IDI U', 0, -115);
-    ctx.save(); ctx.translate(0, 0); ICONS.cap(ctx, 170); ctx.restore();
-    ctx.fillStyle = INK; ctx.fillText('ZATVOR', 0, 120);
+  if (i === PARKING_INDEX) { // Kafana: a checked tablecloth with a coffee on it
+    box('#fffaf0');
+    const n = 9, q = s / n;
+    for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) { const k = (a & 1) + (b & 1); if (!k) continue; ctx.fillStyle = k === 2 ? '#c23a36' : '#e79a92'; ctx.fillRect(-s / 2 + a * q, -s / 2 + b * q, q + 0.5, q + 0.5); }
+    ctx.save(); ctx.rotate(g.angle);
+    ctx.save(); ctx.translate(0, -50); ICONS.coffee(ctx, 210); ctx.restore();
+    ctx.fillStyle = '#5b1f16'; roundRect(ctx, -128, 72, 256, 78, 14); ctx.fill();
+    ctx.strokeStyle = '#f2c14e'; ctx.lineWidth = 4; roundRect(ctx, -120, 80, 240, 62, 9); ctx.stroke();
+    big('KAFANA', 113, 54, '#ffe9a8');
+    ctx.restore(); frame();
+    return;
   }
+  // Racija: police tape and a flashing light
+  box('#17324f');
+  ctx.save(); ctx.beginPath(); ctx.rect(-s / 2, -s / 2, s, s); ctx.clip(); ctx.rotate(g.angle);
+  for (const y of [-214, 146]) for (let k = -9; k < 9; k++) { ctx.fillStyle = k & 1 ? '#ffffff' : '#2f7de0'; ctx.beginPath(); ctx.moveTo(k * 40, y); ctx.lineTo(k * 40 + 40, y); ctx.lineTo(k * 40 + 24, y + 34); ctx.lineTo(k * 40 - 16, y + 34); ctx.fill(); }
+  ctx.save(); ctx.translate(0, -72); ICONS.beacon(ctx, 190); ctx.restore();
+  big('RACIJA!', 62, 84, '#ffffff', '#0d2136');
+  ctx.font = `700 31px ${BODY_FONT}`; ctx.fillStyle = '#ffd65a'; ctx.fillText('pravac pritvor', 0, 122);
+  ctx.restore(); frame();
 }
 
 function shade(hex, amt) {
@@ -365,7 +378,7 @@ export class BoardScene {
     edge.quadraticCurveTo(-e, e, -e, e - r); edge.lineTo(-e, -e + r); edge.quadraticCurveTo(-e, -e, -e + r, -e);
     const bodyGeo = new THREE.ExtrudeGeometry(edge, { depth: BOARD_Y - 0.04, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.02, bevelSegments: 3 });
     bodyGeo.rotateX(-Math.PI / 2);
-    const body = new THREE.Mesh(bodyGeo, new THREE.MeshPhysicalMaterial({ color: '#173a28', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3 }));
+    const body = new THREE.Mesh(bodyGeo, new THREE.MeshPhysicalMaterial({ color: '#142a3a', roughness: 0.45, clearcoat: 0.5, clearcoatRoughness: 0.3 }));
     body.position.y = 0.01; // top sits just below the printed board (no shadow flicker)
     body.castShadow = body.receiveShadow = true;
     this.scene.add(body);
@@ -452,6 +465,28 @@ export class BoardScene {
     return k * Math.max(wantW / a.freeW, wantH / a.freeH);
   }
 
+  // Free view: the camera belongs to the player. Nothing moves it (pieces, cards, purchases, scenery
+  // shots, the automatic return, panels changing size) until it is switched off again.
+  get following() { return this.followEnabled && !this.freeView; }
+  setFreeView(on, home = true) {
+    if (!!this.freeView === on) return;
+    this.freeView = on;
+    if (on) {
+      const f = this.follow;
+      this.cinema.stop();
+      clearTimeout(this.refitTimer);
+      this.homing = null;
+      if (f) { // leave the close-up and hand back the view the player had before it
+        f.returning = false; this.follow = null;
+        this.controls.enabled = true;
+        this.glideTo(f.resetAfter ? this.defaultPose() : f.saved, 600);
+      }
+    } else {
+      this.resize(); // catch up with panels that changed size meanwhile
+      if (home && !this.follow) this.glideHome();
+    }
+  }
+
   resetView() {
     // During a follow shot, go to the default view once the shot ends.
     if (this.follow) { this.follow.resetAfter = true; return; }
@@ -505,7 +540,7 @@ export class BoardScene {
 
   beginFollow(pid, obj = null) {
     const tk = obj ? { mesh: obj } : this.tokens.get(pid);
-    if (!tk || !this.followEnabled) return;
+    if (!tk || !this.following) return;
     if (this.follow) {
       const f = this.follow;
       f.mesh = tk.mesh; f.seq++; f.shot = null;
@@ -558,12 +593,15 @@ export class BoardScene {
     const home = this.defaultPose();
     this.userMoved = false;
     if (this.camera.position.distanceTo(home.pos) < 0.2 && this.controls.target.distanceTo(home.target) < 0.2) return;
+    this.glideTo(home, 1400);
+  }
+  glideTo(home, ms) {
     const job = (this.homing = {});
     const p0 = this.camera.position.clone(), t0 = this.controls.target.clone();
     this.controls._sphericalDelta?.set(0, 0, 0);
     this.controls._panOffset?.set(0, 0, 0);
     if (this.controls._scale !== undefined) this.controls._scale = 1;
-    this.tween(1400, (t) => {
+    this.tween(ms, (t) => {
       if (this.homing !== job || this.follow) return; // the player grabbed the camera again, or a move started
       const k = ease(t);
       this.camera.position.lerpVectors(p0, home.pos, k);
@@ -622,16 +660,18 @@ export class BoardScene {
   resize() {
     const w = this.container.clientWidth, h = this.container.clientHeight;
     this.renderer.setSize(w, h);
-    const ins = this.hudInsets();
+    const same = this.lastSize === `${w}x${h}`;
+    const ins = this.freeView && same && this.lastIns ? this.lastIns : this.hudInsets(); // in free view the picture never shifts
+    this.lastIns = ins; this.lastSize = `${w}x${h}`;
     const fw = w + ins.left + ins.right, fh = h + ins.bottom + ins.top;
     this.camera.aspect = fw / fh;
     this.camera.setViewOffset(fw, fh, ins.right, ins.bottom, w, h);
     this.camera.updateProjectionMatrix();
     // The screen changed shape (phone rotated, window resized, a panel folded away): refit the board.
     const key = `${w}x${h}:${ins.left},${ins.right},${ins.top},${ins.bottom}`;
-    if (this.layoutKey && key !== this.layoutKey && !this.follow) {
+    if (this.layoutKey && key !== this.layoutKey && !this.follow && !this.freeView) {
       clearTimeout(this.refitTimer);
-      this.refitTimer = setTimeout(() => { if (!this.follow) this.glideHome(); }, 120);
+      this.refitTimer = setTimeout(() => { if (!this.follow && !this.freeView) this.glideHome(); }, 120);
     }
     this.layoutKey = key;
   }
@@ -691,7 +731,7 @@ export class BoardScene {
       idle(t.mesh, now / 1000, pid === cur && !this.animating);
     }
     this.streets.tick(now);
-    if (this.autoReturn && this.userMoved && !this.touching && !this.follow && !this.homing &&
+    if (this.autoReturn && !this.freeView && this.userMoved && !this.touching && !this.follow && !this.homing &&
         now - this.lastTouch > 5000 * (window.__animScale || 1)) this.glideHome();
     this.daylight.update(Math.min(0.1, dt));
     const filming = this.cinema.update(Math.min(0.1, dt), now);
@@ -828,14 +868,14 @@ export class BoardScene {
     if (tile === JAIL_INDEX) {
       const s = C;
       if (inJail) {
-        const cx = g.x + s / 2 - s * 0.31, cz = g.z - s / 2 + s * 0.31;
+        const cx = g.x + g.inward[0] * s * 0.19, cz = g.z + g.inward[1] * s * 0.19;
         const a = (slot / n) * Math.PI * 2;
         const r = n > 1 ? 0.22 : 0;
         return [cx + Math.cos(a) * r, cz + Math.sin(a) * r];
       }
       const spots = [[-0.6, 0.62], [-0.15, 0.62], [0.3, 0.62], [-0.6, 0.15], [-0.6, -0.3], [0.6, 0.62]];
       const [dx, dz] = spots[slot % spots.length];
-      return [g.x + dx, g.z + dz];
+      return [g.x + dx * g.inward[0], g.z - dz * g.inward[1]];
     }
     const grid = [[-0.22, -0.16], [0.22, -0.16], [-0.22, 0.26], [0.22, 0.26], [0, 0.05], [0, 0.48]];
     const [a, b] = grid[slot % grid.length];
@@ -972,7 +1012,7 @@ export class BoardScene {
   async moveMilitary(e) {
     const tank = this.tank; if (!tank) return;
     for (let s = 1; s <= e.die; s++) {
-      const i = (e.from + s) % 40;
+      const i = (e.from + s) % BOARD_SIZE;
       const a = tank.position.clone(), b = this.militarySpot(i), r0 = tank.rotation.y, r1 = Math.atan2(-(b.z - a.z), b.x - a.x);
       await this.tween(240, (t) => {
         const k = ease(t);
@@ -1039,10 +1079,10 @@ export class BoardScene {
     } else {
       const dir = e.mode === 'back' ? -1 : 1;
       let i = e.from;
-      const steps = dir > 0 ? (e.to - e.from + 40) % 40 : (e.from - e.to + 40) % 40;
+      const steps = dir > 0 ? (e.to - e.from + BOARD_SIZE) % BOARD_SIZE : (e.from - e.to + BOARD_SIZE) % BOARD_SIZE;
       const dur = steps > 12 ? 110 : 155;
       for (let s = 0; s < steps; s++) {
-        i = (i + dir + 40) % 40;
+        i = (i + dir + BOARD_SIZE) % BOARD_SIZE;
         await hop(i, dur, 0.32);
         sfx.step();
         if (i === 0 && e.salary?.length) { for (const m of e.salary.splice(0)) FX.salary(this, m); }
@@ -1058,7 +1098,7 @@ export class BoardScene {
   }
 
   // Lift the top card of a deck, fly it above the city facing the players, then put it back.
-  // While a Šansa / Opštinska kasa card is shown it is drawn in a second pass on top of everything,
+  // While a Promaja / Komšiluk card is shown it is drawn in a second pass on top of everything,
   // so the 3D city, the blimp, clouds, drones or a piece can never hide it.
   renderWithCardOnTop() {
     const r = this.renderer, cam = this.camera, CARD = 1;
@@ -1084,7 +1124,7 @@ export class BoardScene {
     for (let i = 0; deck.busy && i < 100; i++) await sleep(100);
     deck.busy = true;
     deck.front.map?.dispose();
-    deck.front.map = cardFront(kind, text);
+    deck.front.map = cardFront(kind, tr(text));
     deck.front.needsUpdate = true;
     const c = deck.card;
     const home = c.position.clone();
@@ -1094,7 +1134,7 @@ export class BoardScene {
     const face = -(Math.PI - 0.75);
     // the camera glides over and frames the card while it's shown, then goes back to the player's view
     let shot = false;
-    if (this.followEnabled) {
+    if (this.following) {
       this.beginFollow(null, c);
       if (this.follow?.mesh === c) { this.follow.shot = { dist: 6.1, polar: 0.72, azimuth: deck.group.rotation.y, exact: true }; shot = true; }
     }

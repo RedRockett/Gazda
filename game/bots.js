@@ -1,7 +1,7 @@
 // Computer players. botStep() makes at most one move for one bot and returns true if it did something.
 // It also plays, cautiously, for people who have been offline for a while (game.isAway).
 // Used by the server (online rooms with bots) and by the in-browser demo.
-import { TILES, GROUPS, GROUP_TILES } from '../shared/board.js';
+import { TILES, GROUPS, GROUP_TILES, BOARD_SIZE } from '../shared/board.js';
 import { LAWS, LAW_BY_KEY } from '../shared/laws.js';
 import { tempo } from '../shared/tempo.js';
 import { acceptable, findDeal, offerMade, ownsSetOf } from './dealer.js';
@@ -41,7 +41,7 @@ function raiseMoney(game, p) {
   game.handle(p.id, { type: 'bankrupt' });
 }
 
-// Nomicopoly: would this law change help this bot? (a rough, self-interested guess)
+// Skupština: would this law change help this bot? (a rough, self-interested guess)
 function likes(game, p, key, from, to) {
   const act = !!LAW_BY_KEY[key]?.act;
   const active = game.active();
@@ -77,7 +77,7 @@ function likes(game, p, key, from, to) {
     case 'landlordJail': return up === mine >= avgProps;
     case 'doublesAgain': return Math.random() < 0.6 ? up : !up;
     case 'doublesBonus': return up === handouts;
-    case 'jailOpen': return !up;                         // nobody wants to go to jail
+    case 'jailOpen': return !up;                         // nobody wants to be locked up
     case 'visitFee': return !up;
     case 'tourism': return up === handouts;
     case 'stationFlat': return up === (game.owners.filter((o, i) => o === p.id && TILES[i].type === 'station').length < 2);
@@ -116,7 +116,7 @@ export function botStep(game) {
   if (!bots.length) return false;
   const act = (id, a) => game.handle(id, a);
 
-  // Nomicopoly: bots vote on an open proposal (mostly in their own interest, sometimes not)
+  // Skupština: bots vote on an open proposal (mostly in their own interest, sometimes not)
   if (game.vote) {
     if (peopleStillVoting(game)) return false;
     const v = game.vote;
@@ -170,7 +170,7 @@ export function botStep(game) {
   const t = game.turn;
   // an offer nobody answered for a whole round is withdrawn politely
   if (p.bot && game.trade?.from === p.id && game.tradeSerial !== game.turnSerial) { act(p.id, { type: 'cancelTrade' }); return true; }
-  // Nomicopoly: now and then a bot proposes a law that would help it
+  // Skupština: now and then a bot proposes a law that would help it
   if (game.settings.nomic && !game.vote && !game.auction && !t.proposed && t.phase === 'roll' && Math.random() < lvl(game).propose) {
     const options = [];
     const recent = (k, v) => game.turnSerial - (game.botLaws?.get(`${k}:${v}`) ?? -999) > 40; // not the same idea over and over
@@ -184,9 +184,9 @@ export function botStep(game) {
   if (t.phase === 'move') {
     // pick the landing spot that looks best for this bot
     const score = (o) => {
-      const to = (p.pos + o.dir * o.steps + 40) % 40, tile = TILES[to], owner = game.owners[to];
+      const to = (p.pos + o.dir * o.steps + BOARD_SIZE) % BOARD_SIZE, tile = TILES[to], owner = game.owners[to];
       let s = Math.random() * 0.3;
-      if (o.dir > 0 && p.pos + o.steps >= 40) s += 2; // salary
+      if (o.dir > 0 && p.pos + o.steps >= BOARD_SIZE) s += 2; // salary
       if (['property', 'station', 'utility'].includes(tile.type)) {
         if (!owner) s += p.money - game.price(to) > 150 ? 2 + (completesSet(game, p.id, to) ? 3 : 0) : 0;
         else if (owner === p.id) s += 0.5;

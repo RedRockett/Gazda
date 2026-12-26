@@ -4,10 +4,10 @@ import { TILES, GROUPS, GROUP_TILES, STATIONS, UTILITIES, unmortgageCost } from 
 
 // How much a complete colour set is worth, as a multiple of its list price (how often people land there,
 // and how fast houses pay back).
-const SET = { brown: 1.8, lightblue: 2.6, pink: 2.7, orange: 3.1, red: 2.8, yellow: 2.6, green: 2.1, darkblue: 2.7 };
+const SET = { brick: 2.1, olive: 2.4, teal: 2.8, plum: 3, mustard: 2.8, steel: 2.6, cherry: 2.5, graphite: 2.7 };
 const PART = [0, 1, 1.3, 1.3];            // one street of a set, two streets of three
-const STATION = [0, 1, 1.15, 1.35, 1.6];  // per station, when you own 1…4 of them
-const UTILITY = [0, 0.9, 1.3];
+const STATION = [0, 1, 1.25, 1.6];        // per station, when you own 1…3 of them
+const UTILITY = [0, 0.9, 1.15, 1.45];
 
 const sum = (a) => a.reduce((s, x) => s + x, 0);
 const priceOf = (tiles) => sum(tiles.map((i) => TILES[i].price));

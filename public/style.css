@@ -184,9 +184,9 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px) scale(.98); } }
 
 .deed { width: 290px; margin: 0 auto; background: #fffdf6; color: #1b1b1b; border-radius: 10px; padding: 12px; font-size: .9rem; box-shadow: 0 6px 18px rgba(0,0,0,.18); border: 1px solid #e5dcc6; }
-.deed .band { padding: 12px; text-align: center; color: #fff; border: 2px solid #1b1b1b; margin-bottom: 10px; border-radius: 4px; }
+.deed .band { padding: 14px 12px 12px; text-align: center; color: #fff; margin-bottom: 10px; border-radius: 12px; outline: 2px solid currentColor; outline-offset: -7px; box-shadow: 0 2px 0 rgba(0,0,0,.25); }
 .deed .band small { display: block; font-size: .66rem; letter-spacing: .2em; opacity: .9; }
-.deed .band b { font-family: var(--title); font-size: 1.45rem; letter-spacing: .04em; text-shadow: 0 1px 2px rgba(0,0,0,.35); text-transform: uppercase; }
+.deed .band b { font-family: var(--title); font-size: 1.45rem; letter-spacing: .04em; text-transform: uppercase; }
 .deed table { width: 100%; border-collapse: collapse; }
 .deed td { padding: 3px 4px; }
 .deed td:last-child { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
@@ -411,7 +411,7 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
 .set-section { font-family: var(--title); font-weight: 600; font-size: 1.1rem; margin: 18px 0 6px; padding-top: 12px; border-top: 1px solid var(--line); }
 .set-section small { font-family: Inter, sans-serif; font-size: .8rem; color: var(--muted); font-weight: 500; }
 
-/* ---------- Nomicopoly ---------- */
+/* ---------- Skupština ---------- */
 #vote { top: 76px; left: 50%; transform: translateX(-50%); padding: 16px 20px; width: min(400px, calc(100vw - 24px)); text-align: center; z-index: 6;
   border: 2px solid var(--sel-line); box-shadow: 0 10px 30px rgba(60, 40, 20, .25); animation: votePop .35s ease-out; }
 @keyframes votePop { from { transform: translate(-50%, -12px); opacity: 0; } to { transform: translateX(-50%); opacity: 1; } }
@@ -513,8 +513,8 @@ img.mini { width: 30px; height: 30px; flex: none; margin: -4px -2px; }
 .fl-die { width: 38px; height: 38px; border-radius: 9px; background: linear-gradient(145deg, #ffffff, #e9e3d6); display: grid; grid-template-columns: repeat(3, 1fr); padding: 6px; gap: 2px; box-sizing: border-box; }
 .fl-die i { width: 6px; height: 6px; border-radius: 50%; background: #c6363c; margin: auto; }
 .fl-coin { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #fff3c4, #f2c14e 45%, #b8862a); border: 2px solid #a87412; }
-.fl-house { width: 30px; height: 30px; background: #2e9e4f; clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%); }
-.fl-hotel { width: 44px; height: 30px; background: #c62828; clip-path: polygon(50% 0, 100% 40%, 100% 100%, 0 100%, 0 40%); }
+.fl-house { width: 30px; height: 30px; background: #c4713a; clip-path: polygon(50% 0, 100% 45%, 100% 100%, 0 100%, 0 45%); }
+.fl-hotel { width: 44px; height: 30px; background: #1f7f7a; clip-path: polygon(50% 0, 100% 40%, 100% 100%, 0 100%, 0 40%); }
 .fl-note { width: 62px; height: 30px; border-radius: 3px; background: #3f8f5a; border: 2px solid rgba(255,255,255,.7); display: grid; place-items: center; }
 .fl-note span { font-family: var(--title); font-weight: 700; color: #fff; font-size: .9rem; }
 @media (prefers-reduced-motion: reduce) { #lobby-bg * { animation: none !important; } }
@@ -872,13 +872,15 @@ h2 .ic { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .1em
   .deck-row h4 { margin: 0 0 4px; font-size: .9rem; }
   .deck-card > .modal-actions { margin-top: 4px; }
   .deck-item { gap: 3px; }
-  .deck-item .deed { font-size: .74rem; padding: 6px 8px; width: 250px; line-height: 1.15; }
-  .deck-item .deed .band { padding: 3px; margin-bottom: 3px; }
-  .deck-item .deed .band small { display: none; }
-  .deck-item .deed .band b { font-size: 1rem; }
-  .deck-item .deed td { padding: 1px 3px; }
-  .deck-item .deed .sep td { padding-top: 2px; }
-  .deck-item .deed .owner { margin-top: 3px; }
+  .deed { font-size: .74rem; padding: 6px 8px; width: 250px; line-height: 1.15; }
+  .deed .band { padding: 6px 8px; margin-bottom: 3px; border-radius: 8px; outline-width: 1px; outline-offset: -3px; }
+  .modal-card:has(> .deed) { padding: 8px 14px; max-height: 96vh; }
+  .modal-card:has(> .deed) > .modal-actions { margin-top: 4px; }
+  .deed .band small { display: none; }
+  .deed .band b { font-size: 1rem; }
+  .deed td { padding: 1px 3px; }
+  .deed .sep td { padding-top: 2px; }
+  .deed .owner { margin-top: 3px; }
 }
 
 .modal-card:has(.offer) { width: min(580px, 100%); }
@@ -906,6 +908,16 @@ h2 .ic { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .1em
   .deck-row.one { padding-top: 0; }
 }
 
+#btn-view.on { background: linear-gradient(#f7cf62, #dfa42c); border-color: #b27d14; color: #2b1d04; }
+#btn-view.on .ic { color: #2b1d04; }
+
+.mu-styles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 10px 0 4px; }
+.mu-styles button { position: relative; display: grid; justify-items: center; gap: 0; padding: 7px 4px; line-height: 1.25; min-height: 48px; opacity: .8; }
+.mu-styles button small { color: var(--muted); font-weight: 500; font-size: .74rem; }
+.mu-styles button.on { background: var(--sel); border-color: var(--sel-line); opacity: 1; }
+.mu-styles button .ic { position: absolute; top: 4px; right: 5px; width: 14px; height: 14px; }
+@media (max-width: 480px) { .mu-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
 /* ===== player marks, dots, buildings ===== */
 .pdot { margin: 0 .3em 0 .2em; display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; box-shadow: 0 0 0 1.5px var(--ring); }
 .pic { position: relative; flex: none; display: inline-grid; place-items: center; }
@@ -930,8 +942,8 @@ h2 .ic { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .1em
 .pl .badges { white-space: nowrap; }
 .pl .badges .ic { width: 15px; height: 15px; vertical-align: -3px; }
 .pot .pk { display: inline-grid; place-items: center; width: 1.35em; height: 1.35em; border-radius: 4px; background: #2563b8; color: #fff; font: 700 .85em/1 var(--title); }
-.bld { --ic-fill: #35a35a; white-space: nowrap; display: inline-flex; align-items: center; gap: 1px; }
-.bld.hotel { --ic-fill: #d8483f; gap: 4px; }
+.bld { --ic-fill: #d9813f; white-space: nowrap; display: inline-flex; align-items: center; gap: 1px; }
+.bld.hotel { --ic-fill: #2f9c95; gap: 4px; }
 .bld { vertical-align: middle; }
 .bld .ic { width: 17px; height: 17px; vertical-align: 0; }
 .tag-pill .ic { width: 14px; height: 14px; vertical-align: -3px; }
@@ -1081,7 +1093,7 @@ body[data-theme=selo] button.danger:hover:not(:disabled) { background: var(--sur
 /* a clearer "on" position for the switches on dark panels */
 body:is([data-theme=kafana], [data-theme=casino], [data-theme=splav], [data-theme=rooftop]) :is(.seg, .tabs) button.on { box-shadow: inset 0 0 0 1.5px var(--sel-line); }
 
-/* the title deed is a printed card: always light paper, whatever the theme */
+/* the property card is a printed card: always light paper, whatever the theme */
 .deed { color-scheme: light; --ink: #1b1b1b; --muted: #5d665f; --line: rgba(60, 50, 30, .14); --ring: rgba(0, 0, 0, .4); --ic-fill: #f3c65a; }
 
 /* ===== keyboard focus, touch sizes, reduced motion ===== */

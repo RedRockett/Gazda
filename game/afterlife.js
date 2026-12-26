@@ -2,7 +2,7 @@
 // The engine keeps the state; the rules live here so they're easy to read and to test.
 import { votesRequired } from '../shared/laws.js';
 
-// ---------- the people's vote (Nomicopoly) ----------
+// ---------- the people's vote (Skupština) ----------
 // All bankrupt players together are "the people". They count as ONE extra voter, not one each:
 //   · more of them said yes than no  → one extra YES
 //   · more of them said no than yes  → one extra NO

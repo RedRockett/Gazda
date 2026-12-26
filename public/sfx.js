@@ -144,7 +144,7 @@ const POOLS = {
     (c, t, p) => [659, 587, 523, 440].forEach((f, k) => bell(c, t + k * 0.28, f * p, 0.9, { vol: 0.08, ratio: 1, index: 0.8 })),
     (c, t, p) => tone(c, t, 1400 * p, 1.1, { type: 'sine', vol: 0.08, glide: 300 * p, attack: 0.05 }), // slide whistle down
   ],
-  // free parking jackpot
+  // Kafana jackpot
   jackpot: [
     (c, t, p) => { for (let k = 0; k < 16; k++) bell(c, t + k * 0.05, (2000 + Math.random() * 2500) * p, 0.2, { vol: 0.04, ratio: 2.76, index: 0.6 }); [523, 659, 784, 1047, 1319].forEach((f, k) => bell(c, t + 0.2 + k * 0.08, f * p, 0.6, { vol: 0.08, ratio: 1, index: 0.5 })); },
     (c, t, p) => { [523, 659, 784, 1047].forEach((f, k) => horn(c, t + k * 0.1, f * p, k === 3 ? 0.7 : 0.1)); for (let k = 0; k < 20; k++) bell(c, t + 0.3 + k * 0.04, (2400 + Math.random() * 2000) * p, 0.18, { vol: 0.03 }); },

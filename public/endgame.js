@@ -31,7 +31,7 @@ const AWARDS = {
   landlord: ['house', 'Biggest landlord', (a, h) => `Rent collected: ${h.din(a.n)}`],
   bargain: ['deed', 'Best auction bargain', (a, h) => `<span class="aw-tile">${h.esc(TILES[a.tile].name)}</span> <span>for ${h.din(a.n)} instead of ${h.din(TILES[a.tile].price)}</span>`],
   lawmaker: ['scales', 'Lawmaker', (a) => `Laws passed: ${a.n}`],
-  jail: ['door', 'Regular guest of the jail', (a) => `Turns started in jail: ${a.n}`],
+  jail: ['door', 'Regular guest of the police', (a) => `Turns started in custody: ${a.n}`],
   lucky: ['dice', 'Luckiest roller', (a) => `Doubles rolled: ${a.n}`],
   builder: ['city', 'Master builder', (a) => `Buildings built: ${a.n}`],
   taxpayer: ['card', 'Model taxpayer', (a, h) => `Tax paid: ${h.din(a.n)}`],

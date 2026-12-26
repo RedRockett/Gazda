@@ -9,10 +9,10 @@ import { ic, mountIcons } from './ui-icons.js';
 import { startPageTranslation, setLang, getLang, LANGS, isSerbian } from './i18n.js';
 import { setSfxVolume, sfx } from './sfx.js';
 import { setClock, clockHtml, endScreenHtml, endFootHtml, drawWealthChart } from './endgame.js';
-import { MusicPlayer, TRACKS } from './music.js';
+import { MusicPlayer, TRACKS, KINDS } from './music.js';
 import { LAWS, LAW_GROUPS, LAW_BY_KEY, lawText, startingLaws } from '/shared/laws.js';
 import { setSpeed, tempo } from '/shared/tempo.js';
-import { TILES, GROUPS, GROUP_TILES, RULES, OWNABLE, PLAYER_COLORS, PLAYER_TOKENS, PIECE_NAMES, mortgageValue, unmortgageCost } from '/shared/board.js';
+import { TILES, GROUPS, GROUP_TILES, RULES, OWNABLE, BOARD_SIZE, PLAYER_COLORS, PLAYER_TOKENS, PIECE_NAMES, mortgageValue, unmortgageCost } from '/shared/board.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -354,14 +354,14 @@ $('lobby-players').addEventListener('click', (e) => {
 
 // ---------- match options ----------
 const MATCH_OPTIONS = [
-  ['startMoney', 'Starting money', [[1000, '1000'], [1500, '1500'], [2000, '2000'], [2500, '2500']], 'din each player starts with'],
+  ['startMoney', 'Starting money', [[1200, '1200'], [1600, '1600'], [2000, '2000'], [2500, '2500']], 'din each player starts with'],
   ['maxPlayers', 'Players', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], 'seats in this room'],
   ['auctions', 'Auctions', [[true, 'On'], [false, 'Off (skip)']], 'Off: a street you don\'t buy stays with the bank'],
-  ['freeParking', 'Free Parking jackpot', [[true, 'On'], [false, 'Off']], 'taxes and fines pile up; land on Parking to win them'],
-  ['doubleGo', 'Land on START', [[true, '400'], [false, '200']], 'landing exactly on START pays double'],
+  ['freeParking', 'Kafana jackpot', [[true, 'On'], [false, 'Off']], 'taxes and fines pile up; land on Kafana to win them'],
+  ['doubleGo', 'Land on START', [[true, String(RULES.goSalary * 2)], [false, String(RULES.goSalary)]], 'landing exactly on START pays double'],
   ['scene', 'Table &amp; scene', [['terrace', '🌿 Terrace'], ['kafana', '🏮 Kafana night'], ['winter', '❄️ Winter'], ['beach', '🌅 Sunset beach'], ['casino', '🎰 Casino'], ['splav', '🛶 River splav'], ['selo', '🏡 Village'], ['rooftop', '🌃 Rooftop']], 'where the game is played (everyone sees the same scene)'],
   ['botLevel', 'Computer players', [['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard']], 'how well the computer players play'],
-  ['nomic', `Nomicopoly <span class="tag-pill ok">${ic('star')} Recommended</span>`, [[true, 'On'], [false, 'Off']], 'players change the rules mid-game by voting on new laws'],
+  ['nomic', `Skupština <span class="tag-pill ok">${ic('star')} Recommended</span>`, [[true, 'On'], [false, 'Off']], 'players change the rules mid-game by voting on new laws'],
   ['gameLength', 'Game length', [[0, 'No limit'], [30, '30'], [60, '60 ⭐'], [90, '90']], 'in minutes; when time is up, the richest player wins'],
   ['speed', 'Game speed', [['normal', 'Normal'], ['fast', 'Fast']], 'Fast: quicker dice, walking, computer players, auctions and votes'],
   ['turnTimer', 'Turn timer', [[0, 'Off'], [30, '30s'], [60, '60s'], [90, '90s']], 'out of time: the game moves for you'],
@@ -369,7 +369,7 @@ const MATCH_OPTIONS = [
 const OPTION_GROUPS = [
   ['dice', 'Game', ['startMoney', 'maxPlayers', 'gameLength', 'speed', 'turnTimer']],
   ['house', 'House rules', ['auctions', 'freeParking', 'doubleGo']],
-  ['scales', 'Nomicopoly', ['nomic']],
+  ['scales', 'Skupština', ['nomic']],
   ['bot', 'Computer players', ['botLevel']],
   ['city', 'Table & scene', ['scene']],
 ];
@@ -556,17 +556,17 @@ socket.on('state', ({ state: s, events }) => {
   if (!scene) {
     scene = new BoardScene($('view'), { scene: s.settings?.scene });
     scene.onTileClick = (i) => showDeed(i);
-    scene.onLand = (e) => closeup.land(e.to, { dir: e.mode === 'back' ? -1 : 1 });
+    scene.onLand = (e) => closeup.land(e.to, { dir: e.mode === 'back' ? -1 : 1, locked: e.mode === 'jump' && TILES[e.to].type === 'jail' });
     closeup.watch(scene);
     scene.onMoney = bumpMoney;
-    scene.onCard = (c) => { if (!scene.followEnabled) showCard(c); }; // with the follow camera, the 3D card is framed instead
+    scene.onCard = (c) => { if (!scene.following) showCard(c); }; // with the follow camera, the 3D card is framed instead
     scene.onDice = (e) => {
       if (settings.dice === 'off') toast(`${player(e.pid)?.name} rolled ${e.dice[0]} + ${e.dice[1]} = ${e.dice[0] + e.dice[1]}`);
       return diceOverlay.play(e.dice, player(e.pid), '', settings.dice);
     };
     // the camera only wanders off while somebody else is on turn and nothing here needs an answer
     scene.cinema.attention = () => !$('modal').hidden || !!(state.vote || state.auction || state.trade);
-    scene.cinema.waiting = () => state.status === 'playing' && !pendingRender && state.turn?.playerId !== me &&
+    scene.cinema.waiting = () => !scene.freeView && state.status === 'playing' && !pendingRender && state.turn?.playerId !== me &&
       !(player(me)?.money < 0) && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     applySettings();
     if (old?.status === 'lobby') scene.cinema.intro(); // a fresh start, not coming back to a running game
@@ -575,10 +575,10 @@ socket.on('state', ({ state: s, events }) => {
   for (const e of events) {
     if (e.type === 'buy' && e.pid !== me) { /* shown in log */ }
     if (e.type === 'trade') toast(e.from === me || e.to === me || !e.from ? 'Trade completed.' : `🤝 ${player(e.from)?.name} and ${player(e.to)?.name} made a trade.`);
-    if (e.type === 'restart') { winnerShown = false; afterlife.reset(); closeModal(); scene.cinema.intro(); toast('New game started!'); }
+    if (e.type === 'restart') { winnerShown = false; afterlife.reset(); closeModal(); setFree(false); scene.cinema.intro(); toast('New game started!'); }
     if (e.type === 'bankrupt') toast(`${player(e.pid)?.name} went bankrupt!`);
     if (e.type === 'clock') { sfx.gavel(e.mark === 'last' ? 3 : 1); toast(e.mark === 'last' ? 'Last round! The richest wins.' : '5 minutes left!'); }
-    if (e.type === 'jackpot') toast(`🅿️ ${player(e.pid)?.name} won the Free Parking jackpot: ${din(e.amount)}!`);
+    if (e.type === 'jackpot') toast(`☕ ${player(e.pid)?.name} won the Kafana jackpot: ${din(e.amount)}!`);
   }
   // Render parts that never wait for animations right away…
   turnDeadline = s.turnRemainingMs == null ? 0 : performance.now() + s.turnRemainingMs;
@@ -593,6 +593,8 @@ socket.on('state', ({ state: s, events }) => {
     renderPlayers(); renderActions(); closeup.refresh();
     $('actions').style.visibility = 'visible';
     if (state.status === 'ended') showWinner();
+    if (!myTurn()) freeArmed = true;
+    else if (freeArmed && scene.freeView && !scene.animating) setFree(false, settings.autoCam); // your turn: the camera works as usual again
   });
 });
 
@@ -603,7 +605,7 @@ afterlife.place();
 // ---------- HUD rendering ----------
 function renderPlayers() {
   const host = state.hostId === me;
-  const jackpot = state.settings?.freeParking ? `<div class="pot"><i class="pk" aria-hidden="true">P</i> Free Parking jackpot: <b>${din(state.pot)}</b></div>` : '';
+  const jackpot = state.settings?.freeParking ? `<div class="pot">${ic('coins')} Kafana jackpot: <b>${din(state.pot)}</b></div>` : '';
   const mini = $('game').classList.contains('pl-mini');
   // short window: two columns above the board instead of one beside it, so the board's corner stays in view
   $('game').classList.toggle('pl-compact', !phoneLandscape() && window.innerHeight <= 860 && state.players.length >= (window.innerHeight <= 800 ? 3 : 5));
@@ -612,9 +614,9 @@ function renderPlayers() {
     const turn = state.turn?.playerId === p.id && state.status === 'playing';
     if (!moneyHeld || !shownMoney.has(p.id)) shownMoney.set(p.id, p.money);
     const shown = shownMoney.get(p.id);
-    const badges = [p.inJail ? `<span>${ic('lock')} jail</span>` : '', p.jailCards ? `<span title="Jail pass">${ic('card')}×${p.jailCards}</span>` : '', p.connected || p.away ? '' : `<span title="offline">${ic('offline')}</span>`].filter(Boolean).join(' ');
+    const badges = [p.inJail ? `<span>${ic('lock')} custody</span>` : '', p.jailCards ? `<span title="Release pass">${ic('card')}×${p.jailCards}</span>` : '', p.connected || p.away ? '' : `<span title="offline">${ic('offline')}</span>`].filter(Boolean).join(' ');
     // a small mark on the piece says what the hidden name and badges would (shrunken panel, phones)
-    const mark = p.bankrupt ? '' : p.away ? ['bot', 'A computer plays for them until they come back'] : !p.connected ? ['offline', 'offline'] : p.inJail ? ['lock', 'jail'] : '';
+    const mark = p.bankrupt ? '' : p.away ? ['bot', 'A computer plays for them until they come back'] : !p.connected ? ['offline', 'offline'] : p.inJail ? ['lock', 'custody'] : '';
     return `<div class="pl ${turn ? 'turn' : ''} ${p.bankrupt ? 'out' : ''}">
       <span class="pic" style="--pc:${p.color}">${pieceImg(p)}${mark ? `<span class="mark mark-${mark[0]}" role="img" title="${mark[1]}" aria-label="${mark[1]}">${ic(mark[0])}</span>` : ''}</span>
       <span class="name">${esc(p.name)} ${p.id === me ? '<span class="you">(you)</span>' : ''}${p.away ? `<small class="hint pl-away" title="A computer plays for them until they come back">${ic('bot')} playing for them</small>` : ''}</span>
@@ -702,11 +704,11 @@ function renderActions() {
     // each destination as a little title card in its own colour.
     const [d1, d2] = t.rolled;
     const card = (o, k) => {
-      const to = (p.pos + o.dir * o.steps + 40) % 40;
+      const to = (p.pos + o.dir * o.steps + BOARD_SIZE) % BOARD_SIZE;
       const look = spaceLook(to);
       const what = landingNote(to, o.steps, o.dir);
       // moving forward past START pays the salary on the way
-      if (o.dir > 0 && p.pos + o.steps > 40) what.text += `${what.text ? ' · ' : ''}+${din(law('goSalary'))} at START`;
+      if (o.dir > 0 && p.pos + o.steps > BOARD_SIZE) what.text += `${what.text ? ' · ' : ''}+${din(law('goSalary'))} at START`;
       const fwd = o.dir > 0;
       return `<button class="mv ${fwd ? 'fwd' : 'back'}" data-act="move" data-opt="${k}" data-to="${to}" title="${fwd ? 'Forward' : 'Backwards'} ${o.steps} to ${esc(TILES[to].name)}">
         <span class="mv-dir">${fwd ? '➜' : '➜'}</span>
@@ -728,7 +730,7 @@ function renderActions() {
   }
   if (t.phase === 'roll') {
     if (p.inJail) {
-      html = `<div class="status">You're in jail (try ${p.jailTurns + 1} of ${law('jailTurns')}). Roll doubles to get out, or pay.</div>${debt}
+      html = `<div class="status">You're in custody (try ${p.jailTurns + 1} of ${law('jailTurns')}). Roll doubles to get out, or pay.</div>${debt}
         <button class="primary" data-act="roll" ${p.money < 0 ? 'disabled' : ''}>${ic('dice')} Roll for doubles</button>
         <button data-act="payBail" ${p.money < law('bail') ? 'disabled' : ''}>Pay ${din(law('bail'))}</button>
         ${p.jailCards ? `<button data-act="useCard">${ic('card')} Use card</button>` : ''}`;
@@ -872,7 +874,21 @@ $('btn-side').onclick = () => {
   else $('side').classList.toggle('open');
   applyHud();
 };
-$('btn-view').onclick = () => scene?.resetView();
+// Free view: look around in peace until your next turn; a second tap goes back to the board view.
+let freeArmed = false; // it ends when a turn of yours *begins*, so it can also be switched on during one
+function setFree(on, home = true) {
+  if (!scene) return;
+  if (on) freeArmed = !myTurn();
+  scene.setFreeView(on, home);
+  const b = $('btn-view');
+  b.classList.toggle('on', on); b.setAttribute('aria-pressed', on);
+  b.title = on ? 'Back to the board view' : 'Free view';
+}
+$('btn-view').onclick = () => {
+  if (!scene) return;
+  setFree(!scene.freeView);
+  if (scene.freeView) toast(myTurn() ? 'Free view: the camera stays put until your next turn.' : 'Free view: the camera stays put until your turn.');
+};
 $('btn-sound').onclick = () => { settings.sound = !settings.sound; saveSettings(); };
 applySettings();
 
@@ -883,11 +899,11 @@ function showDeed(i) {
   if (!OWNABLE.has(t.type)) {
     const info = {
       go: `Collect ${din(law('goSalary'))} every time you pass here.`,
-      jail: 'If you are just visiting, nothing happens. In jail: roll doubles, pay bail, or use a card.',
-      parking: 'Free parking — just relax.',
-      gotojail: 'Go directly to jail. Do not pass START.',
-      chance: 'Draw a Šansa card.',
-      chest: 'Draw an Opštinska kasa card.',
+      jail: 'If you are only passing by, nothing happens. In custody: roll doubles, pay bail, or use a card.',
+      parking: 'Sit down, have a coffee. Nothing happens here.',
+      gotojail: 'The police raid the party. Straight into custody, with no stop at START.',
+      chance: 'Draw a Promaja card.',
+      chest: 'Draw a Komšiluk card.',
       tax: `Pay ${din(Math.round((t.amount * law('taxPct')) / 100))} to the bank.`,
     }[t.type];
     openModal(`<h2>${esc(t.name)}</h2><p>${info}</p><div class="modal-actions"><button onclick="document.getElementById('modal').hidden=true">Close</button></div>`);
@@ -909,14 +925,14 @@ function deedHtml(i) {
       <tr><td>With hotel</td><td>${din(rentNow(t.rent[5]))}</td></tr>
       <tr class="sep"><td>House / hotel cost</td><td>${din(houseCost(t.group))}</td></tr>`;
   } else if (t.type === 'station') {
-    rows = law('stationFlat') ? `<tr><td>Rent (Affordable Transportation Act)</td><td>${din(rentNow(25))}</td></tr>`
-      : [1, 2, 3, 4].map((n) => `<tr><td>Owner has ${n} station${n > 1 ? 's' : ''}</td><td>${din(rentNow(25 * 2 ** (n - 1)))}</td></tr>`).join('');
+    rows = law('stationFlat') ? `<tr><td>Rent (Affordable Transportation Act)</td><td>${din(rentNow(RULES.stationFlat))}</td></tr>`
+      : RULES.stationRent.map((r, k) => `<tr><td>Owner has ${k + 1} station${k ? 's' : ''}</td><td>${din(rentNow(r))}</td></tr>`).join('');
   } else {
-    rows = '<tr><td>Owner has 1 utility</td><td>4 × dice</td></tr><tr><td>Owner has both</td><td>10 × dice</td></tr>';
+    rows = RULES.utilityDice.map((m, k) => `<tr><td>Owner has ${k + 1} ${k ? 'utilities' : 'utility'}</td><td>${m} × dice</td></tr>`).join('');
   }
-  const band = t.type === 'property' ? GROUPS[t.group].color : '#37474f';
+  const band = t.type === 'property' ? GROUPS[t.group].color : '#2f4a63';
   return `<div class="deed">
-      <div class="band" style="background:${band}"><small>${t.type === 'property' ? 'TITLE DEED' : t.type.toUpperCase()}</small><b>${esc(t.name)}</b></div>
+      <div class="band" style="background:${band};color:${luma(rgbOf(band)) > 0.3 ? '#1d2b3a' : '#fff'}"><small>${t.type === 'property' ? 'OWNERSHIP PAPERS' : t.type.toUpperCase()}</small><b>${esc(t.name)}</b></div>
       <table>
         <tr><td>Price</td><td>${din(priceOf(i))}${priceOf(i) !== t.price ? ` <small class="hint">${ic('scales')} by law</small>` : ''}</td></tr>
         ${rows}
@@ -928,7 +944,7 @@ function deedHtml(i) {
     </div>`;
 }
 
-// ---------- Nomicopoly: laws and votes ----------
+// ---------- Skupština: laws and votes ----------
 const law = (k) => state?.laws?.[k] ?? startingLaws(state?.settings)[k];
 const priceOf = (i) => Math.round((TILES[i].price * law('propertyPct')) / 100);
 const houseCost = (group) => Math.round((GROUPS[group].house * law('buildPct')) / 100);
@@ -940,8 +956,8 @@ function spaceLook(i) {
   const t = TILES[i];
   if (t.type === 'property') { const c = GROUPS[t.group].color; return { band: c, icon: '', ink: ink(c) }; }
   const map = {
-    station: ['#37474f', '🚆'], utility: ['#546e7a', t.icon || '⚡'], chance: ['#b35a0c', '?'], chest: ['#1e88e5', '🧰'],
-    tax: ['#6d4c41', '💰'], go: ['#c62828', '🏁'], jail: ['#e0a422', '🔒'], parking: ['#43a047', '🅿️'], gotojail: ['#283593', '🚓'],
+    station: ['#2f4a63', t.icon || '🚆'], utility: ['#546e7a', t.icon || '⚡'], chance: ['#2c7f93', '🌀'], chest: ['#b5622a', '🏘️'],
+    tax: ['#6d4c41', t.icon === 'heating' ? '♨️' : '🔧'], go: ['#c62828', '🏁'], jail: ['#e0a422', '🔒'], parking: ['#b8322f', '☕'], gotojail: ['#283593', '🚓'],
   };
   const [band, icon] = map[t.type] || ['#888', '•'];
   return { band, icon, ink: 'inherit' };
@@ -951,8 +967,8 @@ function rentEstimate(i, dice) {
   const t = TILES[i], owner = state.owners[i];
   let r = 0;
   if (t.type === 'property') { const h = state.houses[i]; r = h > 0 ? t.rent[h] : t.rent[0] * (GROUP_TILES[t.group].every((x) => state.owners[x] === owner) ? 2 : 1); }
-  else if (t.type === 'station') r = law('stationFlat') ? 25 : 25 * 2 ** (TILES.filter((x, j) => x.type === 'station' && state.owners[j] === owner).length - 1);
-  else if (t.type === 'utility') r = (TILES.filter((x, j) => x.type === 'utility' && state.owners[j] === owner).length === 2 ? 10 : 4) * dice;
+  else if (t.type === 'station') r = law('stationFlat') ? RULES.stationFlat : RULES.stationRent[TILES.filter((x, j) => x.type === 'station' && state.owners[j] === owner).length - 1];
+  else if (t.type === 'utility') r = RULES.utilityDice[TILES.filter((x, j) => x.type === 'utility' && state.owners[j] === owner).length - 1] * dice;
   r = Math.round((r * law('rentPct')) / 100);
   return law('rentCap') ? Math.min(r, law('rentCap')) : r;
 }
@@ -965,12 +981,12 @@ function landingNote(i, dice, dir = 1) {
     if (state.mortgaged[i]) return { text: `${esc(owner?.name || '')}'s · mortgaged, no rent`, cls: '' };
     return { text: `rent ${din(rentEstimate(i, dice))} to ${esc(owner?.name || '')}`, cls: 'bad' };
   }
-  if (t.type === 'tax') return { text: `tax ${din(Math.round((t.amount * law('taxPct')) / 100))}`, cls: 'bad' };
-  if (t.type === 'gotojail') return { text: law('jailOpen') ? 'go to jail!' : 'nothing (prisons abolished)', cls: law('jailOpen') ? 'bad' : '' };
+  if (t.type === 'tax') return { text: `pay ${din(Math.round((t.amount * law('taxPct')) / 100))}`, cls: 'bad' };
+  if (t.type === 'gotojail') return { text: law('jailOpen') ? 'taken into custody!' : 'nothing (custody abolished)', cls: law('jailOpen') ? 'bad' : '' };
   if (t.type === 'chance' || t.type === 'chest') return { text: 'draw a card', cls: '' };
   if (t.type === 'go') return dir > 0 ? { text: `collect ${din(law('goSalary') * (law('doubleGo') ? 2 : 1))}`, cls: 'good' } : { text: 'no salary going backwards', cls: '' };
-  if (t.type === 'parking') return { text: law('freeParking') && state.pot ? `jackpot ${din(state.pot)}` : 'free parking', cls: law('freeParking') && state.pot ? 'good' : '' };
-  if (t.type === 'jail') return { text: law('visitFee') ? `visiting fee ${din(law('visitFee'))}` : 'just visiting', cls: law('visitFee') ? 'bad' : '' };
+  if (t.type === 'parking') return { text: law('freeParking') && state.pot ? `jackpot ${din(state.pot)}` : 'coffee break', cls: law('freeParking') && state.pot ? 'good' : '' };
+  if (t.type === 'jail') return { text: law('visitFee') ? `passing-by fee ${din(law('visitFee'))}` : 'only passing by', cls: law('visitFee') ? 'bad' : '' };
   return { text: '', cls: '' };
 }
 
@@ -988,7 +1004,7 @@ const closeup = createCloseup({
     } else if (OWNABLE.has(t.type)) {
       rows = `<div><span>Price</span><b>${din(priceOf(i))}</b></div><div class="cu-sale">For sale</div>`;
     } else {
-      const note = landingNote(i, 0, landed?.dir ?? 1);
+      const note = landed?.locked ? { text: 'taken into custody!', cls: 'bad' } : landingNote(i, 0, landed?.dir ?? 1);
       rows = `<div class="mv-note ${note.cls}">${note.text}</div>`;
     }
     return `<div class="cu-band" style="background:${spaceLook(i).band}"></div><div class="cu-body"><strong>${esc(t.name)}</strong>${rows}</div>`;
@@ -1013,7 +1029,7 @@ function openLaws() {
   const t = state.turn;
   const why = !can && state.settings?.nomic ? (state.vote ? 'A vote is under way.' : t?.playerId !== me ? 'You can propose a law on your own turn.' : t?.proposed ? 'You already proposed a law this turn.' : state.auction ? 'Wait for the auction to finish.' : 'Get out of debt first.') : '';
   openModal(`<div class="laws"><h2>${ic('scales')} The laws of GAZDA</h2>
-    <p class="hint" style="text-align:left"><span>Nomicopoly: on your turn you may propose one change. Everyone votes; it passes with ${esc(lawText('votesNeeded', law('votesNeeded')).toLowerCase())} saying yes${law('lawBonus') ? `, and the proposer earns ${din(law('lawBonus'))}` : ''}.</span> ${can ? '<b>Pick a new value below to propose it.</b>' : `<span>${esc(why)}</span>`}</p>
+    <p class="hint" style="text-align:left"><span>Skupština: on your turn you may propose one change. Everyone votes; it passes with ${esc(lawText('votesNeeded', law('votesNeeded')).toLowerCase())} saying yes${law('lawBonus') ? `, and the proposer earns ${din(law('lawBonus'))}` : ''}.</span> ${can ? '<b>Pick a new value below to propose it.</b>' : `<span>${esc(why)}</span>`}</p>
     <div class="settings">${LAWS.map((l, k) => {
       const cur = l.act ? undefined : law(l.key), changed = !l.act && cur !== start[l.key];
       const head = k === 0 || LAWS[k - 1].group !== l.group ? `<h3 class="law-group">${esc(l.group)}</h3>` : '';
@@ -1317,11 +1333,11 @@ function openMenu() {
   const hostName = player(state.hostId)?.name || 'the host';
   const tile = (id, icon, title, sub, extra = '') => `<button id="${id}" class="mtile ${extra}"><span class="mi">${ic(icon)}</span><b>${title}</b><small>${sub}</small></button>`;
   openModal(`<div class="menu-head"><span class="logo small">GAZDA</span><div class="tricolor"></div>
-      <div class="menu-sub">Room <b>${esc(state.code)}</b> · ${state.players.filter((q) => !q.bankrupt).length} players${state.settings?.nomic ? ' · Nomicopoly' : ''}</div></div>
+      <div class="menu-sub">Room <b>${esc(state.code)}</b> · ${state.players.filter((q) => !q.bankrupt).length} players${state.settings?.nomic ? ' · Skupština' : ''}</div></div>
     <button class="primary big menu-resume" id="m-resume">${ic('play')} Resume game</button>
     <div class="menu-grid">
       ${state.settings?.nomic ? tile('m-laws', 'scales', 'Laws', 'Propose and vote') : ''}
-      ${tile('m-music', 'music', 'Music', music.playing ? `Playing: ${esc(music.track.name)}` : 'Lo-fi & ambient')}
+      ${tile('m-music', 'music', 'Music', music.playing ? `Playing: ${esc(music.track.name)}` : 'Lo-fi, ambient, kolo, trubači')}
       ${tile('m-settings', 'sliders', 'Settings', 'Sound, camera, graphics')}
       ${tile('m-help', 'book', 'How to play', 'All the rules')}
       ${tile('m-restart', 'restart', 'Restart', host ? 'Start a fresh game' : `Only ${esc(hostName)} can`, host ? '' : 'off')}
@@ -1367,7 +1383,7 @@ const SETTING_ROWS = [
 // Game rules the host can still change during a match
 function matchRulesHtml() {
   if (state.settings?.nomic) {
-    return `<h3 class="set-section">Match rules</h3><p class="hint" style="text-align:left">This is Nomicopoly: rules change only by a vote. Open <b>${ic('scales')} Laws</b> on your turn to propose a change.</p>`;
+    return `<h3 class="set-section">Match rules</h3><p class="hint" style="text-align:left">This game is played with the Skupština: rules change only by a vote. Open <b>${ic('scales')} Laws</b> on your turn to propose a change.</p>`;
   }
   const host = state.hostId === me;
   const on = state.settings?.auctions !== false;
@@ -1425,11 +1441,11 @@ function openHelp() {
   openModal(`<div class="help-wrap"><h2>How to play</h2>
     <p class="hint" style="text-align:left">Become the <b>GAZDA</b> — the last player who isn't bankrupt${state?.settings?.gameLength ? ', or the richest one when time runs out' : ''}. Tap a section to open it.${nomic ? ' Numbers below follow the current laws of this game.' : ''}</p>
     ${sec(`${ic('goal')} The goal and a turn`, `<ol>
-      <li>Everyone starts with <b>${din(state?.settings?.startMoney ?? 1500)}</b>. Players take turns in the order shown top left.</li>
-      <li>On your turn press <b>${ic('dice')} Roll dice</b>. Your piece walks clockwise from START by the total of both dice${on('moveBackward') || on('singleDie') ? ' — or, under the current laws, you choose how to move (see Nomicopoly)' : ''}.</li>
+      <li>Everyone starts with <b>${din(state?.settings?.startMoney ?? RULES.startMoney)}</b>. Players take turns in the order shown top left.</li>
+      <li>On your turn press <b>${ic('dice')} Roll dice</b>. Your piece walks clockwise from START by the total of both dice${on('moveBackward') || on('singleDie') ? ' — or, under the current laws, you choose how to move (see Skupština)' : ''}.</li>
       <li>Whatever space you land on takes effect: buy it, pay rent, draw a card, pay a tax…</li>
       <li>When everything is settled, press <b>End turn ${ic('next')}</b>. Before that you can build, mortgage or trade.</li>
-      <li><b>Doubles</b> (both dice the same)${on('doublesAgain') ? ' let you roll again after your move' : ' give no extra roll under the current law'}${on('tripleJail') ? '. Three doubles in a row send you straight to jail' : ''}.</li>
+      <li><b>Doubles</b> (both dice the same)${on('doublesAgain') ? ' let you roll again after your move' : ' give no extra roll under the current law'}${on('tripleJail') ? '. Three doubles in a row put you straight in custody' : ''}.</li>
       <li>Every time you pass START you collect <b>${din(on('goSalary'))}</b>${on('doubleGo') ? ', and landing exactly on START pays double' : ''}.</li></ol>`, true)}
     ${sec(`${ic('home')} Buying property`, `<ul>
       <li>Land on a street, station or utility nobody owns and you may <b>buy</b> it at the price on the board${on('propertyPct') !== 100 ? ` (prices are at ${on('propertyPct')}% by law)` : ''}.</li>
@@ -1437,9 +1453,9 @@ function openHelp() {
       <li>Owning every street of one colour is a <b>full set</b>: rent on those streets doubles, and you can start building.</li></ul>`)}
     ${sec(`${ic('coins')} Rent`, `<ul>
       <li>Land on someone else's property and you pay them rent. Mortgaged property charges no rent.</li>
-      <li><b>Streets:</b> the base rent, doubled with a full set, and much higher with houses or a hotel. Tap any space on the board to see its title deed with every rent.</li>
-      <li><b>Stations:</b> ${on('stationFlat') ? 'a flat 25 din (Affordable Transportation Act)' : '25, 50, 100 or 200 din depending on how many stations the owner has'}.</li>
-      <li><b>Utilities:</b> 4 × the dice total, or 10 × if the owner has both.</li>
+      <li><b>Streets:</b> the base rent, doubled with a full set, and much higher with houses or a hotel. Tap any space on the board to see its property card with every rent.</li>
+      <li><b>Stations:</b> ${on('stationFlat') ? `a flat ${RULES.stationFlat} din (Affordable Transportation Act)` : `${RULES.stationRent.slice(0, -1).join(', ')} or ${RULES.stationRent.at(-1)} din depending on how many stations the owner has`}.</li>
+      <li><b>Utilities:</b> ${RULES.utilityDice.slice(0, -1).join(' ×, ')} × or ${RULES.utilityDice.at(-1)} × the dice total, with 1, 2 or 3 utilities.</li>
       ${on('rentPct') !== 100 ? `<li>${ic('scales')} All rents are at <b>${on('rentPct')}%</b> by law.</li>` : ''}${on('rentCap') ? `<li>${ic('scales')} Rent control: no rent above <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>${ic('scales')} Robin Hood rent: ${on('robinHood')}% of each rent goes to the poorest other player.</li>` : ''}</ul>`)}
     ${sec(`${ic('crane')} Houses, hotels and mortgages`, `<ul>
       <li>Open <b>${ic('deed')} → My properties</b> to build. ${on('buildWithoutSet') ? 'Under the Small Business Act you can build without a full set.' : 'You need the full colour set.'}</li>
@@ -1448,15 +1464,15 @@ function openHelp() {
       <li>Selling a building gives back half its price.</li>
       <li><b>Mortgage</b> a property (with no buildings in its set) to borrow half its price from the bank. It charges no rent until you pay the mortgage off, plus 10%.</li></ul>`)}
     ${sec(`${ic('card')} Cards, taxes and corners`, `<ul>
-      <li><b>Šansa</b> and <b>Opštinska kasa</b>: draw a card — money, a move, repairs, or a jail pass you can keep.${on('cardPct') !== 100 ? ` Card money is at ${on('cardPct')}% by law.` : ''}</li>
+      <li><b>Promaja</b> and <b>Komšiluk</b>: draw a card — money, a move, repairs, or a release pass you can keep.${on('cardPct') !== 100 ? ` Card money is at ${on('cardPct')}% by law.` : ''}</li>
       <li><b>Taxes</b>: pay the amount on the space${on('taxPct') !== 100 ? ` (taxes are at ${on('taxPct')}% by law)` : ''}.</li>
-      <li><b>Parking</b>: ${on('freeParking') ? 'Free Parking jackpot is on — taxes, fines and bail collect in a pot, and whoever lands here wins it' : 'nothing happens — just relax'}${on('tourism') ? `, plus a tourism grant of ${din(on('tourism'))}` : ''}.</li>
-      <li><b>Idi u zatvor</b> (Go to jail) sends you straight to jail without passing START.</li></ul>`)}
-    ${sec(`${ic('lock')} Jail`, on('jailOpen') ? `<ul>
-      <li>In jail you can still collect rent${on('landlordJail') ? '' : ' — except that by current law, owners in jail collect nothing'}, build and trade.</li>
-      <li>To get out: roll doubles, pay <b>${din(on('bail'))}</b> bail before rolling, or use a jail pass.</li>
+      <li><b>Kafana</b>: ${on('freeParking') ? 'the Kafana jackpot is on — taxes, fines and bail collect in a pot, and whoever lands here wins it' : 'nothing happens — just relax'}${on('tourism') ? `, plus a tourism grant of ${din(on('tourism'))}` : ''}.</li>
+      <li><b>Racija</b> (a police raid) sends you straight into custody without passing START.</li></ul>`)}
+    ${sec(`${ic('lock')} Pritvor (custody)`, on('jailOpen') ? `<ul>
+      <li>In custody you can still collect rent${on('landlordJail') ? '' : ' — except that by current law, owners in custody collect nothing'}, build and trade.</li>
+      <li>To get out: roll doubles, pay <b>${din(on('bail'))}</b> bail before rolling, or use a release pass.</li>
       <li>After <b>${on('jailTurns')}</b> failed tr${on('jailTurns') === 1 ? 'y' : 'ies'} you pay the bail and move.</li>
-      <li>Landing on "Just visiting" is harmless${on('visitFee') ? ` — except for a ${din(on('visitFee'))} visiting fee by law` : ''}.</li></ul>` : `<p>${ic('scales')} Prisons are abolished by law: nobody can be sent to jail.</p>`)}
+      <li>Landing on Pritvor while only passing by is harmless${on('visitFee') ? ` — except for a ${din(on('visitFee'))} passing-by fee by law` : ''}.</li></ul>` : `<p>${ic('scales')} Custody is abolished by law: nobody can be put in custody.</p>`)}
     ${sec(`${ic('trade')} Trading`, `<ul>
       <li>Press <b>${ic('trade')} Trade</b>, pick a player, and choose properties and money on both sides. They can accept or decline.</li>
       <li>When someone makes you an offer, tap a property or <b>View cards</b> to see its rents before you answer.</li>
@@ -1474,16 +1490,16 @@ function openHelp() {
       <li>Every game ends with the final ranking, a chart of everyone's wealth and awards. The host can press <b>Play again</b> to restart with the same players and options.</li></ul>`)}
     ${sec(`${ic('medal')} Out, but not gone`, `<ul>
       <li>If you go bankrupt you can stay and watch, and <b>back one player</b> as the winner. You choose once, everybody sees it in the log, and there's no money in it: only bragging rights when the game ends.</li>
-      <li>In Nomicopoly, everyone who is out votes together. They are <b>the people</b>, and they count as one extra vote: whatever most of them chose. A tie, or no votes, adds nothing. When every other player has voted, the people have up to ${tempo(state?.settings?.speed).people / 1000} seconds left.</li>
+      <li>With the Skupština on, everyone who is out votes together. They are <b>the people</b>, and they count as one extra vote: whatever most of them chose. A tie, or no votes, adds nothing. When every other player has voted, the people have up to ${tempo(state?.settings?.speed).people / 1000} seconds left.</li>
       <li>Anyone can send a <b>quick reaction</b> with the 😀 button. It floats over the board for everybody. You can hide reactions in Settings.</li></ul>`)}
-    ${sec(`${ic('scales')} Nomicopoly`, `<ul>
-      <li>${nomic ? 'This game is in <b>Nomicopoly</b> mode.' : 'Turn on <b>Nomicopoly</b> in the lobby\'s Match options to play with it.'} On your turn you may propose one change to the laws (<b>${ic('scales')} Propose a law</b>), or a one-time act like the Liquidity Act.</li>
+    ${sec(`${ic('scales')} Skupština`, `<ul>
+      <li>${nomic ? 'This game is played with the <b>Skupština</b>.' : 'Turn on the <b>Skupština</b> (the assembly) in the lobby\'s Match options to play with it.'} On your turn you may propose one change to the laws (<b>${ic('scales')} Propose a law</b>), or a one-time act like the Liquidity Act.</li>
       <li>Everyone still playing votes Yes or No within ${tempo(state?.settings?.speed).vote / 1000} seconds; not voting counts as No. Computer players vote after the people. It passes with ${esc(lawText('votesNeeded', on('votesNeeded')).toLowerCase())} voting yes, and the proposer earns ${din(on('lawBonus'))}.</li>
-      <li>Laws cover money (START salary, basic income, wealth tax…), property (prices, rent, Robin Hood rent, rent control…), movement (move backwards, move one die, casus belli, THE MILITARY…), jail and dice, and even how many votes a law needs.</li>
+      <li>Laws cover money (START salary, basic income, wealth tax…), property (prices, rent, Robin Hood rent, rent control…), movement (move backwards, move one die, casus belli, THE MILITARY…), custody and dice, and even how many votes a law needs.</li>
       <li>See every law, its current value and the law book in <b>${ic('scales')} Laws</b>.</li></ul>`)}
     ${sec(`${ic('camera')} Controls`, `<ul>
-      <li><b>Drag</b> to turn the board, <b>scroll or pinch</b> to zoom, right-drag to pan. ${settings.autoCam ? 'After 5 seconds the camera glides back to the board view.' : ''} <b>${ic('camera')} View</b> resets it at once.</li>
-      <li><b>Tap any space</b> to see its title deed. <b>Esc</b> opens the menu.</li>
+      <li><b>Drag</b> to turn the board, <b>scroll or pinch</b> to zoom, right-drag to pan. ${settings.autoCam ? 'After 5 seconds the camera glides back to the board view.' : ''} Tap <b>Free view</b> to look around undisturbed until your turn; tap it again for the board view.</li>
+      <li><b>Tap any space</b> to see its property card. <b>Esc</b> opens the menu.</li>
       <li>${ic('sound')} sound effects, ${ic('music')} music, and everything else in <b>${ic('menu')} Menu → Settings</b>.</li></ul>`)}
     <div class="modal-actions"><button id="help-back">← Back</button><button class="primary" id="help-done">Got it</button></div></div>`);
   $('help-back').onclick = openMenu;
@@ -1499,11 +1515,11 @@ function openHelpSr() {
   openModal(`<div class="help-wrap" data-sr><h2>Kako se igra</h2>
     <p class="hint" style="text-align:left">Postani <b>GAZDA</b> — poslednji igrač koji nije bankrotirao${state?.settings?.gameLength ? ' ili najbogatiji kad istekne vreme' : ''}. Dodirni deo da ga otvoriš.${nomic ? ' Brojevi ispod prate trenutne zakone ove igre.' : ''}</p>
     ${sec(`${ic('goal')} Cilj i potez`, `<ol>
-      <li>Svi počinju sa <b>${din(state?.settings?.startMoney ?? 1500)}</b>. Igrači igraju redom kojim su prikazani gore levo.</li>
-      <li>Na svom potezu pritisni <b>${ic('dice')} Baci kocke</b>. Tvoja figura ide u smeru kazaljke na satu od STARTA za zbir obe kocke${on('moveBackward') || on('singleDie') ? ' — ili, po trenutnim zakonima, sam biraš kako se krećeš (vidi Nomicopoly)' : ''}.</li>
+      <li>Svi počinju sa <b>${din(state?.settings?.startMoney ?? RULES.startMoney)}</b>. Igrači igraju redom kojim su prikazani gore levo.</li>
+      <li>Na svom potezu pritisni <b>${ic('dice')} Baci kocke</b>. Tvoja figura ide u smeru kazaljke na satu od STARTA za zbir obe kocke${on('moveBackward') || on('singleDie') ? ' — ili, po trenutnim zakonima, sam biraš kako se krećeš (vidi Skupština)' : ''}.</li>
       <li>Polje na koje staneš deluje odmah: kupi ga, plati kiriju, izvuci kartu, plati porez…</li>
       <li>Kad je sve rešeno, pritisni <b>Završi potez ${ic('next')}</b>. Pre toga možeš da gradiš, staviš imanje pod hipoteku ili trguješ.</li>
-      <li><b>Duple</b> (iste obe kocke)${on('doublesAgain') ? ' ti daju još jedno bacanje posle poteza' : ' po trenutnom zakonu ne daju dodatno bacanje'}${on('tripleJail') ? '. Tri duple zaredom te šalju pravo u zatvor' : ''}.</li>
+      <li><b>Duple</b> (iste obe kocke)${on('doublesAgain') ? ' ti daju još jedno bacanje posle poteza' : ' po trenutnom zakonu ne daju dodatno bacanje'}${on('tripleJail') ? '. Tri duple zaredom te šalju pravo u pritvor' : ''}.</li>
       <li>Svaki put kad prođeš START dobijaš <b>${din(on('goSalary'))}</b>${on('doubleGo') ? ', a kad staneš tačno na START, dobijaš duplo' : ''}.</li></ol>`, true)}
     ${sec(`${ic('home')} Kupovina imanja`, `<ul>
       <li>Kad staneš na ulicu, stanicu ili preduzeće bez vlasnika, možeš da ga <b>kupiš</b> po ceni sa table${on('propertyPct') !== 100 ? ` (cene su na ${on('propertyPct')}% po zakonu)` : ''}.</li>
@@ -1512,8 +1528,8 @@ function openHelpSr() {
     ${sec(`${ic('coins')} Kirija`, `<ul>
       <li>Kad staneš na tuđe imanje, plaćaš vlasniku kiriju. Imanje pod hipotekom ne naplaćuje kiriju.</li>
       <li><b>Ulice:</b> osnovna kirija, duplo sa celim kompletom i mnogo više sa kućama ili hotelom. Dodirni bilo koje polje na tabli da vidiš vlasnički list sa svim kirijama.</li>
-      <li><b>Stanice:</b> ${on('stationFlat') ? 'fiksnih 25 din (Zakon o pristupačnom prevozu)' : '25, 50, 100 ili 200 din, zavisno od toga koliko stanica vlasnik ima'}.</li>
-      <li><b>Preduzeća:</b> 4 × zbir kocki, ili 10 × ako vlasnik ima oba.</li>
+      <li><b>Stanice:</b> ${on('stationFlat') ? `fiksnih ${RULES.stationFlat} din (Zakon o pristupačnom prevozu)` : `${RULES.stationRent.slice(0, -1).join(', ')} ili ${RULES.stationRent.at(-1)} din, zavisno od toga koliko stanica vlasnik ima`}.</li>
+      <li><b>Preduzeća:</b> ${RULES.utilityDice.slice(0, -1).join(' ×, ')} × ili ${RULES.utilityDice.at(-1)} × zbir kocki, sa 1, 2 ili 3 preduzeća.</li>
       ${on('rentPct') !== 100 ? `<li>${ic('scales')} Sve kirije su na <b>${on('rentPct')}%</b> po zakonu.</li>` : ''}${on('rentCap') ? `<li>${ic('scales')} Kontrola kirija: nijedna kirija nije veća od <b>${din(on('rentCap'))}</b>.</li>` : ''}${on('robinHood') ? `<li>${ic('scales')} Robin Hud kirija: ${on('robinHood')}% svake kirije ide najsiromašnijem drugom igraču.</li>` : ''}</ul>`)}
     ${sec(`${ic('crane')} Kuće, hoteli i hipoteke`, `<ul>
       <li>Otvori <b>${ic('deed')} → Moja imanja</b> da gradiš. ${on('buildWithoutSet') ? 'Po Zakonu o podsticaju malog biznisa možeš da gradiš i bez celog kompleta.' : 'Potreban ti je ceo komplet boje.'}</li>
@@ -1522,15 +1538,15 @@ function openHelpSr() {
       <li>Prodaja zgrade vraća pola njene cene.</li>
       <li>Stavi imanje (bez zgrada u kompletu) <b>pod hipoteku</b> da od banke pozajmiš pola njegove cene. Ne naplaćuje kiriju dok ne otplatiš hipoteku, uz 10% kamate.</li></ul>`)}
     ${sec(`${ic('card')} Karte, porezi i ugaona polja`, `<ul>
-      <li><b>Šansa</b> i <b>Opštinska kasa</b>: izvuci kartu — novac, pomeranje, popravke ili propusnicu za izlazak iz zatvora koju možeš da čuvaš.${on('cardPct') !== 100 ? ` Novac sa karata je ${on('cardPct')}% po zakonu.` : ''}</li>
+      <li><b>Promaja</b> i <b>Komšiluk</b>: izvuci kartu — novac, pomeranje, popravke ili propusnicu za izlazak iz pritvora koju možeš da čuvaš.${on('cardPct') !== 100 ? ` Novac sa karata je ${on('cardPct')}% po zakonu.` : ''}</li>
       <li><b>Porezi</b>: plati iznos sa polja${on('taxPct') !== 100 ? ` (porezi su ${on('taxPct')}% po zakonu)` : ''}.</li>
-      <li><b>Parking</b>: ${on('freeParking') ? 'džekpot besplatnog parkinga je uključen — porezi, kazne i kaucije se skupljaju u kasu, a ko stane ovde, osvaja je' : 'ništa se ne dešava — samo se opusti'}${on('tourism') ? `, uz turističku subvenciju od ${din(on('tourism'))}` : ''}.</li>
-      <li><b>Idi u zatvor</b> te šalje pravo u zatvor, bez prolaska kroz START.</li></ul>`)}
-    ${sec(`${ic('lock')} Zatvor`, on('jailOpen') ? `<ul>
-      <li>U zatvoru i dalje možeš da naplaćuješ kiriju${on('landlordJail') ? '' : ' — osim što po trenutnom zakonu vlasnici u zatvoru ne naplaćuju ništa'}, da gradiš i trguješ.</li>
+      <li><b>Kafana</b>: ${on('freeParking') ? 'kafanski džekpot je uključen — porezi, kazne i kaucije se skupljaju u kasu, a ko stane ovde, osvaja je' : 'ništa se ne dešava — samo se opusti'}${on('tourism') ? `, uz turističku subvenciju od ${din(on('tourism'))}` : ''}.</li>
+      <li><b>Racija</b> te šalje pravo u pritvor, bez prolaska kroz START.</li></ul>`)}
+    ${sec(`${ic('lock')} Pritvor`, on('jailOpen') ? `<ul>
+      <li>U pritvoru i dalje možeš da naplaćuješ kiriju${on('landlordJail') ? '' : ' — osim što po trenutnom zakonu vlasnici u pritvoru ne naplaćuju ništa'}, da gradiš i trguješ.</li>
       <li>Da izađeš: baci duple, plati kauciju od <b>${din(on('bail'))}</b> pre bacanja ili iskoristi propusnicu.</li>
       <li>Posle <b>${on('jailTurns')}</b> ${on('jailTurns') === 1 ? 'neuspešnog pokušaja' : 'neuspešna pokušaja'} plaćaš kauciju i ideš dalje.</li>
-      <li>Polje „Samo u poseti“ je bezopasno${on('visitFee') ? ` — osim takse za posetu od ${din(on('visitFee'))} po zakonu` : ''}.</li></ul>` : `<p>${ic('scales')} Zatvori su ukinuti zakonom: niko ne može da bude poslat u zatvor.</p>`)}
+      <li>Pritvor je u prolazu bezopasno${on('visitFee') ? ` — osim takse za prolaz od ${din(on('visitFee'))} po zakonu` : ''}.</li></ul>` : `<p>${ic('scales')} Pritvor je ukinut zakonom: niko ne može da bude poslat u pritvor.</p>`)}
     ${sec(`${ic('trade')} Trgovina`, `<ul>
       <li>Pritisni <b>${ic('trade')} Razmena</b>, izaberi igrača i odaberi imanja i novac sa obe strane. Igrač može da prihvati ili odbije.</li>
       <li>Kad dobiješ ponudu, dodirni imanje ili <b>Vidi karte</b> da proveriš kirije pre odgovora.</li>
@@ -1548,15 +1564,15 @@ function openHelpSr() {
       <li>Svaka partija se završava konačnim poretkom, grafikonom bogatstva i nagradama. Domaćin može da pritisne <b>Igraj ponovo</b> za novu partiju sa istim igračima i podešavanjima.</li></ul>`)}
     ${sec(`${ic('medal')} Ispao si, ali nisi otišao`, `<ul>
       <li>Posle bankrota možeš da ostaneš i gledaš, i da <b>navijaš za jednog igrača</b>. Biraš samo jednom, svi to vide u dnevniku, a para nema: samo pravo da se hvališ na kraju igre.</li>
-      <li>U Nomicopoly režimu svi koji su ispali glasaju zajedno. Oni su <b>narod</b> i vrede kao jedan dodatni glas: onako kako je odlučila većina. Ako je nerešeno ili niko ne glasa, ne dodaje se ništa. Kad svi ostali glasaju, narod ima još najviše ${tempo(state?.settings?.speed).people / 1000} sekundi.</li>
+      <li>Kad je Skupština uključena, svi koji su ispali glasaju zajedno. Oni su <b>narod</b> i vrede kao jedan dodatni glas: onako kako je odlučila većina. Ako je nerešeno ili niko ne glasa, ne dodaje se ništa. Kad svi ostali glasaju, narod ima još najviše ${tempo(state?.settings?.speed).people / 1000} sekundi.</li>
       <li>Svako može da pošalje <b>brzu reakciju</b> dugmetom 😀. Ona prolebdi iznad table i svi je vide. Reakcije možeš da sakriješ u Podešavanjima.</li></ul>`)}
-    ${sec(`${ic('scales')} Nomicopoly`, `<ul>
-      <li>${nomic ? 'Ova igra je u režimu <b>Nomicopoly</b>.' : 'Uključi <b>Nomicopoly</b> u podešavanjima partije pre početka igre.'} Na svom potezu možeš predložiti jednu promenu zakona (<b>${ic('scales')} Predloži zakon</b>) ili jednokratni akt, kao što je Zakon o likvidnosti.</li>
+    ${sec(`${ic('scales')} Skupština`, `<ul>
+      <li>${nomic ? 'U ovoj igri radi <b>Skupština</b>.' : 'Uključi <b>Skupštinu</b> u podešavanjima partije pre početka igre.'} Na svom potezu možeš predložiti jednu promenu zakona (<b>${ic('scales')} Predloži zakon</b>) ili jednokratni akt, kao što je Zakon o likvidnosti.</li>
       <li>Svi glasaju Za ili Protiv u roku od ${tempo(state?.settings?.speed).vote / 1000} sekundi; ko ne glasa, glasao je protiv. Kompjuterski igrači glasaju posle ljudi. Predlog prolazi kad za glasa ${votes}, a predlagač dobija ${din(on('lawBonus'))}.</li>
-      <li>Zakoni pokrivaju novac (plata na STARTU, osnovni prihod, porez na bogatstvo…), imanja (cene, kirije, Robin Hud kirija, kontrola kirija…), kretanje (unazad, jednom kockom, casus belli, VOJSKA…), zatvor i kocke, pa čak i koliko glasova zakon treba.</li>
+      <li>Zakoni pokrivaju novac (plata na STARTU, osnovni prihod, porez na bogatstvo…), imanja (cene, kirije, Robin Hud kirija, kontrola kirija…), kretanje (unazad, jednom kockom, casus belli, VOJSKA…), pritvor i kocke, pa čak i koliko glasova zakon treba.</li>
       <li>Sve zakone, njihove trenutne vrednosti i knjigu zakona vidiš u <b>${ic('scales')} Zakoni</b>.</li></ul>`)}
     ${sec(`${ic('camera')} Kontrole`, `<ul>
-      <li><b>Prevuci</b> da okreneš tablu, <b>skroluj ili raširi prste</b> da zumiraš, desnim klikom prevuci da pomeriš pogled. ${settings.autoCam ? 'Posle 5 sekundi kamera se sama vrati na pogled na tablu.' : ''} <b>${ic('camera')} Pogled</b> je odmah vraća.</li>
+      <li><b>Prevuci</b> da okreneš tablu, <b>skroluj ili raširi prste</b> da zumiraš, desnim klikom prevuci da pomeriš pogled. ${settings.autoCam ? 'Posle 5 sekundi kamera se sama vrati na pogled na tablu.' : ''} Dodirni <b>Slobodan pogled</b> da razgledaš na miru dok ne dođeš na potez; dodirni ponovo za pogled na tablu.</li>
       <li><b>Dodirni bilo koje polje</b> da vidiš njegov vlasnički list. <b>Esc</b> otvara meni.</li>
       <li>${ic('sound')} zvučni efekti, ${ic('music')} muzika, jezik i sve ostalo su u <b>${ic('menu')} Meni → Podešavanja</b>.</li></ul>`)}
     <div class="modal-actions"><button id="help-back">← Nazad</button><button class="primary" id="help-done">Razumem</button></div></div>`);
@@ -1594,6 +1610,7 @@ function openMusic(fromMenu = false) {
     const bar = $('mu-progress'); if (bar) bar.style.width = `${(music.progress() * 100).toFixed(1)}%`;
   }, 250);
 }
+const MUSIC_ABOUT = { 'Lo-fi': 'calm beats', Ambient: 'quiet sounds', Kolo: 'Serbian dances', 'Trubači': 'brass bands' };
 function renderMusic() {
   const cur = music.prefs.track, on = music.playing;
   openModal(`<div id="music-panel"><h2>${ic('music')} Music</h2>
@@ -1609,14 +1626,15 @@ function renderMusic() {
       <button id="mu-shuffle" class="${music.prefs.shuffle ? 'on' : ''}" title="Shuffle">${ic('shuffle')} Shuffle</button>
     </div>
     <label class="mu-volume">${ic('soundLow')} <input type="range" id="mu-vol" min="0" max="1" step="0.01" value="${music.prefs.volume}" aria-label="Music volume"> ${ic('sound')}</label>
-    <ol class="mu-list">${TRACKS.map((t, i) => `
-      ${i === 0 || TRACKS[i - 1].kind !== t.kind ? `<li class="mu-head">${esc(t.kind)}</li>` : ''}
-      <li><button data-track="${i}" class="${i === cur ? 'cur' : ''}">
+    <div class="mu-styles" role="group" aria-label="Styles">${KINDS.map((kind) => `<button data-kind="${esc(kind)}" class="${music.prefs.kinds[kind] ? 'on' : ''}" aria-pressed="${!!music.prefs.kinds[kind]}">${music.prefs.kinds[kind] ? ic('check') : ''}<b>${esc(kind)}</b><small>${MUSIC_ABOUT[kind]}</small></button>`).join('')}</div>
+    <ol class="mu-list">${KINDS.map((kind) => { const kon = music.prefs.kinds[kind]; return `
+      ${kon ? `<li class="mu-head">${esc(kind)}</li>` : ''}
+      ${kon ? TRACKS.map((t, i) => (t.kind !== kind ? '' : `<li><button data-track="${i}" class="${i === cur ? 'cur' : ''}">
         <span class="mu-n">${i === cur && on ? '<span class="eq"><i></i><i></i><i></i></span>' : i + 1}</span>
         <span class="mu-t"><b>${esc(t.name)}</b><small>${esc(t.style)}</small></span>
-        <span class="mu-d">${music.durationText(t)}</span></button></li>`).join('')}
+        <span class="mu-d">${music.durationText(t)}</span></button></li>`)).join('') : ''}`; }).join('')}
     </ol>
-    <p class="hint">Original lo-fi and ambient music, composed live by your browser: every loop is a little different, so it never repeats exactly.</p>
+    <p class="hint">Original music, played live by your browser. Only the styles you switch on are played.</p>
     <div class="modal-actions">${musicPanel?.fromMenu ? '<button id="mu-back">← Back</button>' : ''}<button class="primary" id="mu-close">Close</button></div></div>`);
   $('mu-play').onclick = () => music.toggle();
   $('mu-prev').onclick = () => music.prev();
@@ -1624,6 +1642,13 @@ function renderMusic() {
   $('mu-shuffle').onclick = () => music.setShuffle(!music.prefs.shuffle);
   $('mu-vol').oninput = (e) => music.setVolume(Number(e.target.value));
   $('modal-body').querySelectorAll('[data-track]').forEach((b) => { b.onclick = () => music.play(Number(b.dataset.track)); });
+  $('modal-body').querySelectorAll('[data-kind]').forEach((b) => { b.onclick = () => {
+    const { kind } = b.dataset;
+    if (!music.setKind(kind, !music.prefs.kinds[kind])) toast('One style has to stay on. To stop the music, press Pause.');
+    $('modal-body').querySelector(`[data-kind="${kind}"]`)?.focus({ preventScroll: true });
+  }; });
+  const list = $('modal-body').querySelector('.mu-list');
+  if (musicPanel) { list.scrollTop = musicPanel.scroll || 0; list.onscroll = () => { if (musicPanel) musicPanel.scroll = list.scrollTop; }; }
   $('mu-close').onclick = closeModal;
   if ($('mu-back')) $('mu-back').onclick = openMenu;
 }

@@ -44,7 +44,7 @@
   <link rel="modulepreload" href="/dice.js" />
   <link rel="modulepreload" href="/icons.js" />
   <link rel="modulepreload" href="/friends.js" />
-  <link rel="modulepreload" href="/music.js" />
+  <link rel="modulepreload" href="/music.js" /><link rel="modulepreload" href="/folk.js" />
   <link rel="modulepreload" href="/sfx.js" />
   <link rel="modulepreload" href="/backdrop.js" />
   <link rel="modulepreload" href="/closeup.js" />
@@ -71,7 +71,7 @@
       <h1 class="logo">GAZDA</h1>
       <div class="tricolor"></div>
       <div class="edition">Beogradsko izdanje</div>
-      <p class="tag">Buy streets from Pirot to Beograd na vodi. Build. Collect rent. Bankrupt your friends.</p>
+      <p class="tag">Buy streets from Pirot to Knez Mihailova. Build. Collect rent. Bankrupt your friends.</p>
       <label>Your name <input id="name" maxlength="16" placeholder="e.g. Marko" autocomplete="nickname" /></label>
       <div id="rejoin" class="rejoin" hidden></div>
       <button id="btn-create" class="primary big">Create a new room</button>
@@ -81,7 +81,7 @@
         <button id="btn-join">Join</button>
       </div>
       <div class="features" aria-label="Features">
-        <span><i class="ic" data-ic="city" aria-hidden="true"></i> 3D Belgrade</span><span><i class="ic" data-ic="scales" aria-hidden="true"></i> Nomicopoly</span><span><i class="ic" data-ic="people" aria-hidden="true"></i> Online rooms</span><span><i class="ic" data-ic="bot" aria-hidden="true"></i> Easy–Hard bots</span>
+        <span><i class="ic" data-ic="city" aria-hidden="true"></i> 3D Belgrade</span><span><i class="ic" data-ic="scales" aria-hidden="true"></i> Skupština</span><span><i class="ic" data-ic="people" aria-hidden="true"></i> Online rooms</span><span><i class="ic" data-ic="bot" aria-hidden="true"></i> Easy–Hard bots</span>
       </div>
       <div class="home-friends">
         <span>Your friend code <strong id="my-code">······</strong></span>
@@ -139,10 +139,10 @@
     <div id="topbar">
       <button id="btn-menu" title="Menu (Esc)"><i class="ic" data-ic="menu" aria-hidden="true"></i><span class="lbl"> Menu</span></button>
       <button id="btn-trade" title="Propose a trade"><i class="ic" data-ic="trade" aria-hidden="true"></i><span class="lbl"> Trade</span></button>
-      <button id="btn-laws" title="Laws (Nomicopoly)" hidden><i class="ic" data-ic="scales" aria-hidden="true"></i><span class="lbl"> Laws</span><span class="req-badge" hidden>!</span></button>
+      <button id="btn-laws" title="Laws (Skupština)" hidden><i class="ic" data-ic="scales" aria-hidden="true"></i><span class="lbl"> Laws</span><span class="req-badge" hidden>!</span></button>
       <button id="btn-sound" title="Sound on/off"><i class="ic" data-ic="sound" aria-hidden="true"></i></button>
       <button id="btn-music" title="Music"><i class="ic" data-ic="music" aria-hidden="true"></i><span class="eq" aria-hidden="true"><i></i><i></i><i></i></span></button>
-      <button id="btn-view" title="Reset camera"><i class="ic" data-ic="camera" aria-hidden="true"></i><span class="lbl"> View</span></button>
+      <button id="btn-view" title="Free view" aria-pressed="false"><i class="ic" data-ic="camera" aria-hidden="true"></i><span class="lbl"> Free view</span></button>
       <button id="btn-fs" class="fs-btn" title="Full screen" hidden></button>
       <button id="btn-side" title="Log and properties"><i class="ic" data-ic="deed" aria-hidden="true"></i></button>
     </div>

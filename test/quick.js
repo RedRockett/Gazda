@@ -3,7 +3,7 @@
 import { Game } from '../game/engine.js';
 import { netWorth, ranking, MatchStats } from '../game/report.js';
 import { botStep } from '../game/bots.js';
-import { TILES, GROUPS, mortgageValue } from '../shared/board.js';
+import { TILES, GROUPS, RULES, mortgageValue } from '../shared/board.js';
 
 let failures = 0;
 const ok = (cond, msg) => { console.log(`${cond ? 'PASS' : 'FAIL'}  ${msg}`); if (!cond) failures++; };
@@ -40,12 +40,12 @@ const own = (g, p, ...tiles) => tiles.forEach((i) => { g.owners[i] = p.id; });
 // 2. Net worth
 {
   const { g, ps: [a] } = newGame();
-  own(g, a, 1, 3, 5); g.houses[1] = 5; g.houses[3] = 2; g.mortgaged[5] = true; a.money = -40;
-  const want = -40 + TILES[1].price + TILES[3].price + (TILES[5].price - mortgageValue(5)) + 7 * GROUPS[TILES[1].group].house;
+  own(g, a, 1, 3, 4); g.houses[1] = 5; g.houses[3] = 2; g.mortgaged[4] = true; a.money = -40;
+  const want = -40 + TILES[1].price + TILES[3].price + (TILES[4].price - mortgageValue(4)) + 7 * GROUPS[TILES[1].group].house;
   ok(netWorth(a, g) === want, `cash, prices, half when mortgaged, buildings (${want})`);
   g.laws.propertyPct = 200; ok(netWorth(a, g) === want, 'price laws do not change it');
-  const before = netWorth(a, g); a.money += mortgageValue(5); g.mortgaged[5] = false; // the same thing backwards
-  ok(netWorth(a, g) === before + 2 * mortgageValue(5), 'an unmortgaged street counts in full');
+  const before = netWorth(a, g); a.money += mortgageValue(4); g.mortgaged[4] = false; // the same thing backwards
+  ok(netWorth(a, g) === before + 2 * mortgageValue(4), 'an unmortgaged street counts in full');
   g.dispose();
 }
 // 3. Warning, last round, and the real timer
@@ -76,16 +76,16 @@ const own = (g, p, ...tiles) => tiles.forEach((i) => { g.owners[i] = p.id; });
 {
   const { g, ps: [a, b, c] } = newGame({ settings: { auctions: true }, opts: { auctionMs: 60, auctionExtendMs: 30 } });
   done(g); done(g); // Ceca, the last of the round
-  g.turn.phase = 'buy'; g.turn.pending = 39; c.pos = 39;
+  g.turn.phase = 'buy'; g.turn.pending = 35; c.pos = 35;
   g.handle(c.id, { type: 'decline' });
   expire(g);
   ok(g.auction && g.status === 'playing' && g.clock.last, 'auction: it carries on when time runs out');
   g.handle(b.id, { type: 'bid', amount: 10 });
   await sleep(110);
-  ok(g.owners[39] === b.id && g.status === 'playing', 'the winner of the auction still gets the street');
+  ok(g.owners[35] === b.id && g.status === 'playing', 'the winner of the auction still gets the street');
   done(g);
   ok(g.status === 'ended' && g.winnerId === b.id, 'and it counts in the result');
-  ok(g.report.awards.some((w) => w.key === 'bargain' && w.id === b.id && w.tile === 39 && w.n === 10), 'award: best auction bargain');
+  ok(g.report.awards.some((w) => w.key === 'bargain' && w.id === b.id && w.tile === 35 && w.n === 10), 'award: best auction bargain');
 }
 {
   const { g, ps: [a, b, c] } = newGame({ settings: { nomic: true } });
@@ -102,11 +102,11 @@ const own = (g, p, ...tiles) => tiles.forEach((i) => { g.owners[i] = p.id; });
   const { g, ps: [a, b, c] } = newGame();
   done(g); done(g); c.money = -50; expire(g);
   ok(done(g) !== null && g.status === 'playing', 'debt: the player must settle it first');
-  own(g, a, 5); a.money = -5;
+  own(g, a, 4); a.money = -5;
   g.handle(c.id, { type: 'bankrupt' });
   ok(g.status === 'ended' && g.winnerId === b.id, 'going bankrupt as the last of the round also ends the game');
   ok(g.report.ranking.at(-1).id === c.id && g.report.ranking.at(-1).bankrupt, 'the bankrupt player is last');
-  ok(g.report.ranking[1].worth === -5 + TILES[5].price, "another player's debt counts against them");
+  ok(g.report.ranking[1].worth === -5 + TILES[4].price, "another player's debt counts against them");
 }
 // 5. Ties
 {
@@ -120,7 +120,7 @@ const own = (g, p, ...tiles) => tiles.forEach((i) => { g.owners[i] = p.id; });
 { // same worth and cash, different number of properties
   const { g, ps: [a, b] } = newGame({ names: ['Ana', 'Boban'] });
   const two = [];
-  for (let i = 0; i < 40 && !two.length; i++) for (let j = i + 1; j < 40 && !two.length; j++) for (let k = 0; k < 40; k++) {
+  for (let i = 0; i < TILES.length && !two.length; i++) for (let j = i + 1; j < TILES.length && !two.length; j++) for (let k = 0; k < TILES.length; k++) {
     if (k !== i && k !== j && TILES[i].price && TILES[j].price && TILES[i].price + TILES[j].price === TILES[k].price) { two.push(i, j, k); break; }
   }
   own(g, b, two[0], two[1]); own(g, a, two[2]);
@@ -161,7 +161,7 @@ const own = (g, p, ...tiles) => tiles.forEach((i) => { g.owners[i] = p.id; });
   ok(g.handle(a.id, { type: 'restart' }) === null && g.status === 'playing', 'Play again starts a new game');
   const s = states.at(-1);
   ok(s.clock.running && s.clock.remainingMs > 250 && !s.clock.last && !('report' in s), 'with a full clock and no old report');
-  ok(g.stats.points.length === 1 && g.stats.outOrder.length === 0 && s.players.every((p) => !p.bankrupt && p.money === 1500), 'and fresh statistics');
+  ok(g.stats.points.length === 1 && g.stats.outOrder.length === 0 && s.players.every((p) => !p.bankrupt && p.money === RULES.startMoney), 'and fresh statistics');
   ok(s.settings.gameLength === 30 && s.players.length === 3, 'same players and settings');
   g.dispose();
 }
@@ -201,7 +201,7 @@ const mixed = (settings = {}) => { // Ana, Boban + two computer players
   const { g, a, b, c, d, states } = mixed();
   a.money = -20; g.handle(a.id, { type: 'bankrupt' });
   ok(g.status === 'playing', 'one person out, one still in: the game goes on');
-  d.money = 1600; own(g, c, 39);
+  d.money = 1600; own(g, c, 35);
   g.setConnected(b, false); await sleep(60);
   ok(g.isAway(b) && g.status === 'playing', 'an away person still counts as a person');
   g.handle(a.id, { type: 'kick', target: b.id });
@@ -215,7 +215,7 @@ const mixed = (settings = {}) => { // Ana, Boban + two computer players
 { // the last person goes out in the middle of the round and with an open auction
   const { g, a, b } = mixed();
   b.money = -5; g.handle(b.id, { type: 'bankrupt' });
-  g.turn.phase = 'buy'; g.turn.pending = 39; g.handle(a.id, { type: 'decline' });
+  g.turn.phase = 'buy'; g.turn.pending = 35; g.handle(a.id, { type: 'decline' });
   ok(!!g.auction, 'an auction is open'); a.money = -5; g.handle(a.id, { type: 'bankrupt' });
   ok(g.status === 'ended' && g.auction === null, 'going out during an auction ends the game too');
 }
@@ -223,7 +223,7 @@ const mixed = (settings = {}) => { // Ana, Boban + two computer players
 {
   const { g, a, b, c, states } = mixed();
   ok(g.handle(b.id, { type: 'endGame' }) && g.status === 'playing', 'only the host can end the game');
-  c.money = 5000; g.turn.phase = 'buy'; g.turn.pending = 39; g.handle(a.id, { type: 'decline' });
+  c.money = 5000; g.turn.phase = 'buy'; g.turn.pending = 35; g.handle(a.id, { type: 'decline' });
   ok(g.auction && g.handle(a.id, { type: 'endGame' }) === null, 'the host ends it during an auction');
   const s = states.at(-1);
   ok(s.status === 'ended' && !s.auction && s.winnerId === c.id && s.report.reason === 'host', 'the richest player wins');

@@ -1,7 +1,9 @@
-// GAZDA background music: lo-fi and ambient, generated live with the Web Audio API.
+// GAZDA background music: lo-fi, ambient, kolo and trubači (folk.js), generated live with the Web Audio API.
 // Every track has a fixed character (key, tempo, chords, instruments), but each time it loops the
 // details are composed anew (melodies, drum fills, voicings, which parts play), so the music keeps
 // changing over a long game. No audio files: nothing to download or license.
+
+import { FOLK_TRACKS, FOLK_INST } from './folk.js'; // kolo and trubači
 
 // ---------- music theory ----------
 const PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -168,7 +170,11 @@ export const TRACKS = [
   ambient({ id: 'usce', name: 'Ušće Lights', sub: 'Ambient · gentle pulse', key: 'E', prog: ['Emaj9', 'C#m9', 'Amaj9', 'Badd9'], pulse: true, sparkle: 0.7 }),
   ambient({ id: 'snow', name: 'Snow on Knez Mihailova', sub: 'Ambient · music box', key: 'G', prog: ['Gmaj7', 'Em9', 'Cmaj7', 'Dadd9'], sparkle: 1.2 }),
   ambient({ id: 'kosancic', name: 'Kosančićev Venac Rain', sub: 'Ambient · rain and pads', key: 'Bb', prog: ['Bbmaj7', 'Gm9', 'Ebmaj7', 'Fadd9'], layer: 'rain' }),
+  ...FOLK_TRACKS,
 ];
+// The styles in the player. Each can be switched on or off; kolo and trubači wait until somebody asks for them.
+export const KINDS = [...new Set(TRACKS.map((t) => t.kind))];
+const DEFAULT_KINDS = { 'Lo-fi': true, Ambient: true, Kolo: false, 'Trubači': false };
 
 // ---------- instruments ----------
 const buffers = new WeakMap(); // per AudioContext: noise, vinyl crackle
@@ -380,6 +386,7 @@ const INST = {
     c.connect(g); g.connect(out); g.connect(send);
     for (const o of [c, m]) { o.start(t); o.stop(end); }
   },
+  ...FOLK_INST,
 };
 
 // Plays events of one loop between two beat positions. Used live and for offline rendering.
@@ -415,7 +422,7 @@ const loopsOf = (tr) => Math.max(2, Math.round((minutesPerTrack * 60) / (tr.leng
 
 export class MusicPlayer {
   constructor() {
-    this.prefs = { on: true, volume: 0.15, track: Math.floor(Math.random() * TRACKS.length), shuffle: true };
+    this.prefs = { on: true, volume: 0.15, track: -1, shuffle: true, kinds: {} };
     try {
       const saved = JSON.parse(localStorage.getItem(STORE));
       if (saved) Object.assign(this.prefs, saved);
@@ -424,7 +431,9 @@ export class MusicPlayer {
         if (old) { if (typeof old.volume === 'number') this.prefs.volume = old.volume; if (old.on === false) this.prefs.on = false; }
       }
     } catch { /* defaults */ }
-    this.prefs.track = Math.min(Math.max(0, this.prefs.track | 0), TRACKS.length - 1);
+    this.prefs.kinds = { ...DEFAULT_KINDS, ...this.prefs.kinds };
+    if (!this.pool().length) Object.assign(this.prefs.kinds, DEFAULT_KINDS);
+    if (!this.pool().includes(this.prefs.track)) { const p = this.pool(); this.prefs.track = p[Math.floor(Math.random() * p.length)]; }
     this.ctx = null; this.session = null; this.listeners = new Set();
     this.timer = null;
     this.seed = Math.floor(Math.random() * 1e6); // a different performance every visit
@@ -433,6 +442,17 @@ export class MusicPlayer {
   onChange(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
   changed() { for (const fn of this.listeners) fn(this); }
   get playing() { return !!this.session; }
+  // the tracks of the styles that are switched on
+  pool() { return TRACKS.map((t, i) => i).filter((i) => this.prefs.kinds[TRACKS[i].kind]); }
+  // Switching a style on starts it; switching off the one that is playing moves on. One always stays on.
+  setKind(kind, on) {
+    this.prefs.kinds[kind] = on;
+    if (!this.pool().length) { this.prefs.kinds[kind] = true; this.changed(); return false; }
+    if (on) { const p = this.pool().filter((i) => TRACKS[i].kind === kind); this.play(p[Math.floor(Math.random() * p.length)]); }
+    else if (this.track.kind === kind) { if (this.session) this.next(); else this.prefs.track = this.pool()[0]; }
+    this.save();
+    return true;
+  }
   get track() { return TRACKS[this.prefs.track]; }
 
   ensureContext() {
@@ -503,11 +523,10 @@ export class MusicPlayer {
   pause() { this.stopSession(); this.prefs.on = false; this.save(); }
   toggle() { if (this.session) this.pause(); else this.play(); }
   next() {
-    let i = this.prefs.track;
-    if (this.prefs.shuffle && TRACKS.length > 1) { do i = Math.floor(Math.random() * TRACKS.length); while (i === this.prefs.track); } else i = (i + 1) % TRACKS.length;
-    this.play(i);
+    const p = this.pool(), at = p.indexOf(this.prefs.track);
+    if (this.prefs.shuffle && p.length > 1) { let i; do i = p[Math.floor(Math.random() * p.length)]; while (i === this.prefs.track); this.play(i); } else this.play(p[(at + 1) % p.length]);
   }
-  prev() { this.play((this.prefs.track - 1 + TRACKS.length) % TRACKS.length); }
+  prev() { const p = this.pool(), at = p.indexOf(this.prefs.track); this.play(p[(Math.max(at, 0) - 1 + p.length) % p.length]); }
   setVolume(v) {
     this.prefs.volume = v;
     if (this.master) this.master.gain.setTargetAtTime(v, this.ctx.currentTime, 0.05);

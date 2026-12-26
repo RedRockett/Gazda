@@ -2,7 +2,7 @@
 // browsers send actions and receive the state back.
 import { randomInt, randomBytes } from 'crypto';
 import {
-  RULES, TILES, GROUPS, GROUP_TILES, STATIONS, UTILITIES, OWNABLE, JAIL_INDEX,
+  RULES, TILES, GROUPS, GROUP_TILES, STATIONS, UTILITIES, OWNABLE, JAIL_INDEX, BOARD_SIZE,
   CHANCE, CHEST, PLAYER_COLORS, PLAYER_TOKENS, mortgageValue, unmortgageCost,
 } from '../shared/board.js';
 import { LAWS, LAW_BY_KEY, startingLaws, lawText } from '../shared/laws.js';
@@ -25,9 +25,9 @@ const isAmount = (n) => Number.isInteger(n) && n >= 0 && n <= 1e7;
 const money = (n) => `${n} ${RULES.currency}`;
 
 // Match options the host can change in the lobby.
-export const DEFAULT_SETTINGS = { startMoney: 1500, maxPlayers: 6, auctions: true, freeParking: false, doubleGo: false, turnTimer: 0, nomic: true, botLevel: 'normal', speed: 'normal', gameLength: 60, scene: 'terrace' };
+export const DEFAULT_SETTINGS = { startMoney: RULES.startMoney, maxPlayers: 6, auctions: true, freeParking: false, doubleGo: false, turnTimer: 0, nomic: true, botLevel: 'normal', speed: 'normal', gameLength: 60, scene: 'terrace' };
 export const SETTING_CHOICES = {
-  startMoney: [1000, 1500, 2000, 2500],
+  startMoney: [1200, 1600, 2000, 2500],
   maxPlayers: [2, 3, 4, 5, 6],
   auctions: [true, false],
   freeParking: [true, false],
@@ -73,12 +73,12 @@ export class Game {
     this.events = [];
     this.lastActivity = Date.now();
     this.settings = { ...DEFAULT_SETTINGS };
-    // Nomicopoly: the rulebook every rule below reads from, and the vote on a proposed change
+    // Skupština: the rulebook every rule below reads from, and the vote on a proposed change
     this.laws = startingLaws(this.settings);
     this.vote = null; this.voteTimer = null; this.voteSeq = 0; this.lawLog = [];
     this.military = null; // THE MILITARY token (Room and Board Act): { pos }
     this.onReact = () => {}; // quick reactions go out on their own, without a copy of the whole game
-    this.pot = 0; // Free Parking jackpot
+    this.pot = 0; // Kafana jackpot
     this.chat = [];
     this.chatSeq = 0;
     this.turnSerial = 0;
@@ -345,7 +345,7 @@ export class Game {
     if (this.status !== 'lobby') {
       const keys = Object.keys(s);
       if (this.status !== 'playing' || keys.length !== 1 || keys[0] !== 'auctions') return 'Match options can only be changed before the game starts.';
-      if (this.settings.nomic) return 'This is Nomicopoly: rules only change by a vote. Propose it in ⚖️ Laws on your turn.';
+      if (this.settings.nomic) return 'This game is played with the Skupština: rules only change by a vote. Propose it in ⚖️ Laws on your turn.';
       if (!SETTING_CHOICES.auctions.includes(s.auctions)) return 'That option is not available.';
       if (this.settings.auctions === s.auctions) return null;
       this.settings.auctions = s.auctions;
@@ -537,7 +537,7 @@ export class Game {
 
     if (p.inJail) {
       if (dbl) {
-        this.addLog(`${p.name} rolled ${d1}+${d2} — doubles! Out of jail.`);
+        this.addLog(`${p.name} rolled ${d1}+${d2} — doubles! Out of custody.`);
         p.inJail = false; p.jailTurns = 0;
       } else {
         p.jailTurns++;
@@ -546,7 +546,7 @@ export class Game {
           this.pay(p, null, this.laws.bail, true, { reason: 'bail', tile: JAIL_INDEX });
           p.inJail = false; p.jailTurns = 0;
         } else {
-          this.addLog(`${p.name} rolled ${d1}+${d2}. Still in jail (try ${p.jailTurns}/${this.laws.jailTurns}).`);
+          this.addLog(`${p.name} rolled ${d1}+${d2}. Still in custody (try ${p.jailTurns}/${this.laws.jailTurns}).`);
           this.turn.phase = 'done';
           return null;
         }
@@ -557,7 +557,7 @@ export class Game {
       if (dbl) {
         this.turn.doubles++;
         if (this.laws.tripleJail && this.turn.doubles >= 3) {
-          this.addLog(`${p.name} rolled doubles three times in a row — straight to jail!`);
+          this.addLog(`${p.name} rolled doubles three times in a row — straight into custody!`);
           this.sendToJail(p);
           this.settle();
           return null;
@@ -605,7 +605,7 @@ export class Game {
     else this.moveBackBy(p, o.steps, sum);
     // Short-move rent: using one die still costs the rent on the space the full roll would have reached
     if (o.single && this.laws.shortMoveRent && !p.bankrupt) {
-      const full = (from + o.dir * sum + 40 * 2) % 40;
+      const full = (from + o.dir * sum + BOARD_SIZE * 2) % BOARD_SIZE;
       const owner = this.owners[full];
       if (owner && owner !== p.id && !this.mortgaged[full] && full !== p.pos) {
         const rent = this.rentFor(full, sum);
@@ -718,7 +718,7 @@ export class Game {
 
   sendToJail(p) {
     if (!this.laws.jailOpen) {
-      this.addLog(`Prisons are abolished — ${p.name} stays free!`);
+      this.addLog(`Custody is abolished — ${p.name} stays free!`);
       if (this.isCurrent(p)) this.turn.again = false;
       return;
     }
@@ -726,7 +726,7 @@ export class Game {
     p.pos = JAIL_INDEX; p.inJail = true; p.jailTurns = 0;
     if (this.isCurrent(p)) this.turn.again = false;
     this.emit({ type: 'move', pid: p.id, from, to: JAIL_INDEX, mode: 'jump' });
-    this.addLog(`${p.name} goes to jail.`);
+    this.addLog(`${p.name} is taken into custody.`);
   }
 
   land(p, diceSum, opts = {}) {
@@ -763,7 +763,7 @@ export class Game {
           const rent = this.rentFor(i, dice, opts);
           const o = this.player(owner);
           if (o.inJail && !this.laws.landlordJail) {
-            this.addLog(`${o.name} is in jail and can't collect rent for ${t.name} — by law!`);
+            this.addLog(`${o.name} is in custody and can't collect rent for ${t.name} — by law!`);
             break;
           }
           // Robin Hood rent: part of the rent goes to the poorest other player
@@ -798,7 +798,7 @@ export class Game {
           this.addLog(`${p.name} gets the tourism grant: ${money(this.laws.tourism)}.`);
         }
         if (this.laws.freeParking && this.pot > 0) {
-          this.addLog(`🅿️ ${p.name} lands on Free Parking and wins the jackpot: ${money(this.pot)}!`);
+          this.addLog(`☕ ${p.name} drops into the Kafana and wins the jackpot: ${money(this.pot)}!`);
           p.money += this.pot;
           this.cash('pot', p.id, this.pot, 'jackpot', i);
           this.emit({ type: 'jackpot', pid: p.id, amount: this.pot });
@@ -807,7 +807,7 @@ export class Game {
         break;
       case 'jail':
         if (this.laws.visitFee > 0) {
-          this.addLog(`${p.name} pays the jail visiting fee: ${money(this.laws.visitFee)}.`);
+          this.addLog(`${p.name} pays the passing-by fee: ${money(this.laws.visitFee)}.`);
           this.pay(p, null, this.laws.visitFee, true, { reason: 'tax', tile: i });
         }
         break;
@@ -828,13 +828,13 @@ export class Game {
       return t.rent[0] * (this.ownsGroup(owner, t.group) ? 2 : 1);
     }
     if (t.type === 'station') {
-      if (this.laws.stationFlat) return 25 * (opts.double ? 2 : 1); // Affordable Transportation Act
+      if (this.laws.stationFlat) return RULES.stationFlat * (opts.double ? 2 : 1); // Affordable Transportation Act
       const n = STATIONS.filter((s) => this.owners[s] === owner).length;
-      return 25 * 2 ** (n - 1) * (opts.double ? 2 : 1);
+      return RULES.stationRent[n - 1] * (opts.double ? 2 : 1);
     }
     if (t.type === 'utility') {
       const n = UTILITIES.filter((u) => this.owners[u] === owner).length;
-      const mult = opts.util10 || n === UTILITIES.length ? 10 : 4;
+      const mult = opts.util10 || n < 1 ? 10 : RULES.utilityDice[n - 1];
       return mult * dice;
     }
     return 0;
@@ -858,7 +858,7 @@ export class Game {
     const idx = deck.shift();
     const card = list[idx];
     if (card.kind !== 'jailfree') deck.push(idx);
-    const title = deckName === 'chance' ? 'Šansa' : 'Opštinska kasa';
+    const title = deckName === 'chance' ? 'Promaja' : 'Komšiluk';
     this.emit({ type: 'card', pid: p.id, deck: deckName, title, text: card.text });
     this.addLog(`${p.name} drew ${title}: “${card.text}”`);
 
@@ -1011,7 +1011,7 @@ export class Game {
   // ---------- jail ----------
   payBail(p) {
     const e = this.canAct(p); if (e) return e;
-    if (!p.inJail) return 'You are not in jail.';
+    if (!p.inJail) return 'You are not in custody.';
     if (this.turn.phase !== 'roll') return 'You can only pay bail before rolling.';
     if (p.money < this.laws.bail) return `Bail is ${money(this.laws.bail)}.`;
     this.pay(p, null, this.laws.bail, true, { reason: 'bail', tile: JAIL_INDEX });
@@ -1022,13 +1022,13 @@ export class Game {
 
   useJailCard(p) {
     const e = this.canAct(p); if (e) return e;
-    if (!p.inJail) return 'You are not in jail.';
+    if (!p.inJail) return 'You are not in custody.';
     if (this.turn.phase !== 'roll') return 'Use the card before rolling.';
     const c = p.jailCards.pop();
-    if (!c) return 'You have no jail pass.';
+    if (!c) return 'You have no release pass.';
     this.decks[c.deck].push(c.idx);
     p.inJail = false; p.jailTurns = 0;
-    this.addLog(`${p.name} used a jail pass.`);
+    this.addLog(`${p.name} used a release pass.`);
     return null;
   }
 
@@ -1255,7 +1255,7 @@ export class Game {
     }
   }
 
-  // ---------- Nomicopoly: propose and vote on new laws ----------
+  // ---------- Skupština: propose and vote on new laws ----------
   resetLaws() {
     clearTimeout(this.voteTimer);
     this.laws = startingLaws(this.settings);
@@ -1270,7 +1270,7 @@ export class Game {
     } else if (key === 'amnesty') {
       const freed = this.active().filter((q) => q.inJail);
       for (const q of freed) { q.inJail = false; q.jailTurns = 0; }
-      this.addLog(freed.length ? `🕊️ Amnesty! ${freed.map((q) => q.name).join(', ')} walk${freed.length === 1 ? 's' : ''} free.` : '🕊️ Amnesty declared — but the jail was empty.');
+      this.addLog(freed.length ? `🕊️ Amnesty! ${freed.map((q) => q.name).join(', ')} walk${freed.length === 1 ? 's' : ''} free.` : '🕊️ Amnesty declared — but nobody was inside.');
     } else if (key === 'debtRelief') {
       const owing = this.active().filter((q) => q.money < 0);
       for (const q of owing) { this.cash('bank', q.id, -q.money, 'law'); q.money = 0; q.creditor = null; }
@@ -1305,7 +1305,7 @@ export class Game {
   }
 
   propose(p, key, value) {
-    if (!this.settings.nomic) return 'Nomicopoly mode is off for this game.';
+    if (!this.settings.nomic) return 'The Skupština is off for this game.';
     if (this.status !== 'playing') return 'The game is not running.';
     if (!this.isCurrent(p)) return 'You can propose a law on your own turn.';
     if (this.auction) return 'Wait for the auction to finish.';
@@ -1385,9 +1385,9 @@ export class Game {
         }
       }
       if (v.law === 'jailOpen' && !v.to) {
-        for (const q of this.active()) if (q.inJail) { q.inJail = false; q.jailTurns = 0; this.addLog(`${q.name} walks out of the abolished prison.`); }
+        for (const q of this.active()) if (q.inJail) { q.inJail = false; q.jailTurns = 0; this.addLog(`${q.name} walks out of the abolished cells.`); }
       }
-      if (v.law === 'freeParking' && !v.to && this.pot > 0) { this.addLog(`The Free Parking pot (${money(this.pot)}) goes back to the bank.`); this.pot = 0; }
+      if (v.law === 'freeParking' && !v.to && this.pot > 0) { this.addLog(`The Kafana pot (${money(this.pot)}) goes back to the bank.`); this.pot = 0; }
       const bonus = this.laws.lawBonus;
       if (author && !author.bankrupt && bonus > 0) {
         author.money += bonus;
