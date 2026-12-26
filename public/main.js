@@ -134,6 +134,7 @@ const mePlayer = () => player(me);
 const myTurn = () => state?.status === 'playing' && state.turn?.playerId === me;
 
 function openModal(html) {
+  closeDeck();
   $('modal-body').innerHTML = html;
   $('modal').hidden = false;
 }
@@ -145,7 +146,7 @@ function askConfirm(text, yes = 'Yes') {
     $('cf-yes').onclick = () => { closeModal(); resolve(true); };
   });
 }
-function closeModal() { $('modal').hidden = true; $('modal-body').innerHTML = ''; }
+function closeModal() { closeDeck(); $('modal').hidden = true; $('modal-body').innerHTML = ''; }
 $('modal').addEventListener('click', (e) => { if (e.target.id === 'modal') closeModal(); });
 
 // ---------- lobby ----------
@@ -892,10 +893,16 @@ function showDeed(i) {
     openModal(`<h2>${esc(t.name)}</h2><p>${info}</p><div class="modal-actions"><button onclick="document.getElementById('modal').hidden=true">Close</button></div>`);
     return;
   }
+  openModal(`${deedHtml(i)}
+    <div class="modal-actions"><button id="deed-close">Close</button></div>`);
+  $('deed-close').onclick = closeModal;
+}
+// The property card itself: also used by the trade windows
+function deedHtml(i) {
+  const t = TILES[i];
   const owner = player(state.owners[i]);
   let rows = '';
   if (t.type === 'property') {
-    const g = GROUPS[t.group];
     rows = `<tr><td>Rent</td><td>${din(rentNow(t.rent[0]))}</td></tr>
       <tr><td>Rent with full colour set</td><td>${din(rentNow(t.rent[0] * 2))}</td></tr>
       ${[1, 2, 3, 4].map((h) => `<tr><td>With ${h} house${h > 1 ? 's' : ''}</td><td>${din(rentNow(t.rent[h]))}</td></tr>`).join('')}
@@ -908,8 +915,7 @@ function showDeed(i) {
     rows = '<tr><td>Owner has 1 utility</td><td>4 × dice</td></tr><tr><td>Owner has both</td><td>10 × dice</td></tr>';
   }
   const band = t.type === 'property' ? GROUPS[t.group].color : '#37474f';
-  openModal(`
-    <div class="deed">
+  return `<div class="deed">
       <div class="band" style="background:${band}"><small>${t.type === 'property' ? 'TITLE DEED' : t.type.toUpperCase()}</small><b>${esc(t.name)}</b></div>
       <table>
         <tr><td>Price</td><td>${din(priceOf(i))}${priceOf(i) !== t.price ? ` <small class="hint">${ic('scales')} by law</small>` : ''}</td></tr>
@@ -918,10 +924,8 @@ function showDeed(i) {
         <tr class="sep"><td>Mortgage value</td><td>${din(mortgageValue(i))}</td></tr>
         <tr><td>Pay off mortgage</td><td>${din(unmortgageCost(i))}</td></tr>
       </table>
-      <div class="owner">${owner ? `Owner: ${pdot(owner)} ${esc(owner.name)}${state.mortgaged[i] ? ' (mortgaged)' : ''}${state.houses[i] ? ` · ${buildingsLabel(state.houses[i])}` : ''}` : 'For sale at the bank'}</div>
-    </div>
-    <div class="modal-actions"><button id="deed-close">Close</button></div>`);
-  $('deed-close').onclick = closeModal;
+      <div class="owner">${owner ? `Owner: ${pdot(owner)} ${esc(owner.name)}${state.mortgaged[i] ? ' <span>(mortgaged)</span>' : ''}${state.houses[i] ? ` · ${buildingsLabel(state.houses[i])}` : ''}` : 'For sale at the bank'}</div>
+    </div>`;
 }
 
 // ---------- Nomicopoly: laws and votes ----------
@@ -1157,12 +1161,17 @@ $('btn-trade').onclick = () => {
   const fill = () => {
     const other = player($('tr-who').value);
     const col = (pid, side, max) => `<div><h4>${side === 'give' ? 'You give' : `${esc(other.name)} gives`}</h4>
-      ${tradable(pid).map((i) => `<label><input type="checkbox" data-side="${side}" value="${i}"> ${propLabel(i)}</label>`).join('') || '<p class="hint">No tradable properties</p>'}
+      ${tradable(pid).map((i) => `<div class="trade-pick"><label><input type="checkbox" data-side="${side}" value="${i}"> <span class="chip" style="background:${TILES[i].type === 'property' ? GROUPS[TILES[i].group].color : '#555'}"></span> <span>${propLabel(i)}</span></label>
+        <button type="button" data-card="${i}" title="See the card" aria-label="See the card">${ic('deed')}</button></div>`).join('') || '<p class="hint">No tradable properties</p>'}
       <label class="moneyin">Money <input type="number" min="0" max="${Math.max(0, max)}" value="0" id="tr-${side}-money"></label></div>`;
     $('tr-grid').innerHTML = col(me, 'give', p.money) + col(other.id, 'get', other.money);
   };
   fill();
   $('tr-who').onchange = fill;
+  $('tr-grid').onclick = (e) => {
+    const b = e.target.closest('[data-card]');
+    if (b) openDeck([{ items: [{ i: Number(b.dataset.card) }] }], undefined, 'Back to the trade');
+  };
   $('tr-cancel').onclick = closeModal;
   $('tr-send').onclick = async () => {
     const pick = (side) => [...document.querySelectorAll(`[data-side="${side}"]:checked`)].map((c) => Number(c.value));
@@ -1176,15 +1185,63 @@ $('btn-trade').onclick = () => {
   };
 };
 
-function describeSide(side) {
-  const parts = side.props.map((i) => `<li>${propLabel(i)}</li>`);
-  if (side.money) parts.push(`<li>${din(side.money)}</li>`);
+// ---- property cards on top of a trade window (the window underneath keeps everything you chose)
+let deckBack = null; // what had the focus before the cards opened
+function closeDeck() {
+  if ($('deck').hidden) return;
+  $('deck').hidden = true; $('deck-body').innerHTML = '';
+  if (deckBack?.isConnected) deckBack.focus({ preventScroll: true });
+  deckBack = null;
+}
+// groups: [{ title, items: [{ i, note }] }]; `at` is the card that was tapped
+function openDeck(groups, at, back) {
+  deckBack = document.activeElement;
+  const many = groups.reduce((n, g) => n + g.items.length, 0) > 1;
+  $('deck-body').innerHTML = `<h2>${ic('deed')} ${many ? 'Property cards' : 'Property card'}</h2>
+    <div class="deck-row ${many ? '' : 'one'}">${groups.filter((g) => g.items.length).map((g) => `<section>${g.title ? `<h4>${g.title}</h4>` : ''}
+      <div class="deck-cards">${g.items.map(({ i, note }) => `<div class="deck-item" data-card-at="${i}">${deedHtml(i)}${note || ''}</div>`).join('')}</div></section>`).join('')}</div>
+    <div class="modal-actions"><button class="primary" id="deck-back">${back}</button></div>`;
+  $('deck').hidden = false;
+  $('deck-back').onclick = closeDeck;
+  $('deck-body').focus({ preventScroll: true });
+  const el = many && at !== undefined && $('deck-body').querySelector(`[data-card-at="${at}"]`);
+  if (el) { el.classList.add('picked'); el.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+}
+$('deck').addEventListener('click', (e) => { if (e.target.id === 'deck') closeDeck(); });
+
+// What a trade does to sets, seen by the player reading the offer
+function tradeNote(tr, i, mine) {
+  const t = TILES[i], taker = mine ? tr.to : tr.from;
+  const after = (x) => (tr.give.props.includes(x) ? tr.to : tr.get.props.includes(x) ? tr.from : state.owners[x]);
+  const same = t.type === 'property' ? GROUP_TILES[t.group] : TILES.map((x, j) => (x.type === t.type ? j : -1)).filter((j) => j >= 0);
+  const n = same.filter((x) => after(x) === taker).length;
+  const breaks = !mine && t.type === 'property' && same.every((x) => state.owners[x] === me);
+  const [text, cls] = n === same.length ? (mine ? ['completes your set', 'good'] : ['completes their set', 'bad'])
+    : breaks ? ['breaks your full set', 'bad']
+      : [mine ? `you'd have ${n} of ${same.length}` : `they'd have ${n} of ${same.length}`, ''];
+  return `<small class="offer-note ${cls}">${text}</small>`;
+}
+function describeSide(tr, side, mine) {
+  const parts = side.props.map((i) => {
+    const t = TILES[i];
+    return `<li><button class="offer-prop" data-card="${i}">
+      <span class="chip" style="background:${t.type === 'property' ? GROUPS[t.group].color : '#555'}"></span>
+      <span class="offer-text"><b>${esc(t.name)}</b>${state.mortgaged[i] ? '<small class="offer-note bad">mortgaged</small>' : ''}${tradeNote(tr, i, mine)}</span>${ic('deed')}</button></li>`;
+  });
+  if (side.money) parts.unshift(`<li class="offer-money">${ic('coins')} <b>${din(side.money)}</b></li>`);
   return parts.length ? `<ul class="offer-list">${parts.join('')}</ul>` : '<p class="hint">nothing</p>';
 }
 
 function renderTradeBanner() {
   const tr = state.trade;
   const el = $('trade-banner');
+  // an offer to you stays one tap away after you close its window to look at the board
+  if (tr && tr.to === me) {
+    el.hidden = false;
+    el.innerHTML = `${ic('trade')} <span>${`Trade offer from ${esc(player(tr.from)?.name)}`}</span> <button class="primary" id="tr-view">View offer</button>`;
+    $('tr-view').onclick = () => { shownTradeKey = null; maybeShowIncomingTrade(); };
+    return;
+  }
   if (!tr || tr.from !== me) { el.hidden = true; return; }
   el.hidden = false;
   el.innerHTML = `Waiting for ${esc(player(tr.to)?.name)} to answer your trade… <button id="tr-withdraw">Withdraw</button>`;
@@ -1203,12 +1260,22 @@ function maybeShowIncomingTrade() {
   if (shownTradeKey === key) return;
   shownTradeKey = key;
   const from = player(tr.from);
+  const anyProps = tr.give.props.length + tr.get.props.length > 0;
   openModal(`<h2>${ic('trade')} Trade offer from ${esc(from.name)}</h2>
-    <div class="trade-grid">
-      <div><h4>You get</h4>${describeSide(tr.give)}</div>
-      <div><h4>You give</h4>${describeSide(tr.get)}</div>
+    <div class="trade-grid offer">
+      <div><h4>You get</h4>${describeSide(tr, tr.give, true)}</div>
+      <div><h4>You give</h4>${describeSide(tr, tr.get, false)}</div>
     </div>
-    <div class="modal-actions"><button class="danger" id="tr-decline">Decline</button><button class="primary" id="tr-accept">Accept</button></div>`);
+    ${anyProps ? '<p class="hint">Tap a property to see its card.</p>' : ''}
+    <div class="modal-actions offer-actions"><button id="tr-board">See the board</button>${anyProps ? `<button id="tr-cards">${ic('deed')} View cards</button>` : ''}
+      <button class="danger" id="tr-decline">Decline</button><button class="primary" id="tr-accept">Accept</button></div>`);
+  const cards = (at) => openDeck([
+    { title: 'You get', items: tr.give.props.map((i) => ({ i, note: tradeNote(tr, i, true) })) },
+    { title: 'You give', items: tr.get.props.map((i) => ({ i, note: tradeNote(tr, i, false) })) },
+  ], at, 'Back to the offer');
+  $('modal-body').querySelectorAll('[data-card]').forEach((b) => { b.onclick = () => cards(Number(b.dataset.card)); });
+  if (anyProps) $('tr-cards').onclick = () => cards();
+  $('tr-board').onclick = closeModal;
   $('tr-accept').onclick = async () => { await send('respondTrade', { accept: true }); closeModal(); };
   $('tr-decline').onclick = async () => { await send('respondTrade', { accept: false }); closeModal(); };
 }
@@ -1392,6 +1459,7 @@ function openHelp() {
       <li>Landing on "Just visiting" is harmless${on('visitFee') ? ` — except for a ${din(on('visitFee'))} visiting fee by law` : ''}.</li></ul>` : `<p>${ic('scales')} Prisons are abolished by law: nobody can be sent to jail.</p>`)}
     ${sec(`${ic('trade')} Trading`, `<ul>
       <li>Press <b>${ic('trade')} Trade</b>, pick a player, and choose properties and money on both sides. They can accept or decline.</li>
+      <li>When someone makes you an offer, tap a property or <b>View cards</b> to see its rents before you answer.</li>
       <li>Properties with buildings in their colour set can't be traded until the buildings are sold.</li></ul>`)}
     ${sec(`${ic('debt')} Debt and bankruptcy`, `<ul>
       <li>Payments always go through, so your money can go below zero. While you're in debt you can't roll: sell buildings or mortgage property to get back above zero.</li>
@@ -1465,6 +1533,7 @@ function openHelpSr() {
       <li>Polje „Samo u poseti“ je bezopasno${on('visitFee') ? ` — osim takse za posetu od ${din(on('visitFee'))} po zakonu` : ''}.</li></ul>` : `<p>${ic('scales')} Zatvori su ukinuti zakonom: niko ne može da bude poslat u zatvor.</p>`)}
     ${sec(`${ic('trade')} Trgovina`, `<ul>
       <li>Pritisni <b>${ic('trade')} Razmena</b>, izaberi igrača i odaberi imanja i novac sa obe strane. Igrač može da prihvati ili odbije.</li>
+      <li>Kad dobiješ ponudu, dodirni imanje ili <b>Vidi karte</b> da proveriš kirije pre odgovora.</li>
       <li>Imanja sa zgradama u kompletu ne mogu se menjati dok se zgrade ne prodaju.</li></ul>`)}
     ${sec(`${ic('debt')} Dug i bankrot`, `<ul>
       <li>Plaćanja uvek prolaze, pa novac može da ode ispod nule. Dok si u dugu, ne možeš da bacaš: prodaj zgrade ili stavi imanje pod hipoteku da se vratiš iznad nule.</li>
@@ -1596,5 +1665,6 @@ $('btn-music-lobby').onclick = () => openMusic();
 musicButtons();
 document.addEventListener('keydown', (e) => {
   if (e.key !== 'Escape' || $('game').hidden) return;
-  if ($('modal').hidden) openMenu(); else closeModal();
+  if (!$('deck').hidden) closeDeck();
+  else if ($('modal').hidden) openMenu(); else closeModal();
 });

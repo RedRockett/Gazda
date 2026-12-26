@@ -275,6 +275,7 @@ GAZDA is an original game. It uses no Monopoly names, artwork or logos. The gene
 
 ## New in this version
 
+- **Property cards in trades**: tap a property in a trade offer (or **View cards**) to see its price and rents before you answer. Each one also says what the trade does to your sets. Closing the offer keeps it one tap away under **View offer**. The Propose a trade window has a card button beside each property.
 - **Every game has an ending**: when only computer players are left, the game ends at once and the richest one wins. The host can also end it: ☰ Menu → **End game now**. **Game length** (match option) is 60 minutes by default. Every ending shows the ranking, a wealth chart, awards and **Play again**. Code: `game/clock.js`, `game/report.js`, `public/endgame.js`.
 - **Quicker games**: computer players trade to complete sets and build sooner, auctions have an **I'm out** button, and the new **Game speed** option has a Fast setting.
 - **New pieces, houses and hotels**: enamel pieces in each player's colour, streets framed in their owner's colour, gold trim on a full set. Code: `public/pieces.js`, `public/streetlife.js`.
