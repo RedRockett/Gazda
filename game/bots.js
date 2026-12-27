@@ -250,9 +250,12 @@ export function botTick(game, now = Date.now()) {
   const think = tempo(game.settings.speed).think;
   if (game.botSerial !== game.turnSerial) { game.botSerial = game.turnSerial; game.botAt = Math.max(game.botAt || 0, now + think); }
   if (now < Math.max(game.botAt, (game.animUntil || 0) + think)) return false;
+  // in an auction people need time to read the bid and press a button
+  const a = game.auction, people = a && game.players.some((p) => !p.bot && !p.bankrupt && p.connected && !game.isAway(p) && !a.out[p.id] && p.money > a.bid);
+  if (people && game.bidFor !== a) { game.bidFor = a; game.botAt = now + tempo(game.settings.speed).bidGap; return false; }
   const turn = game.turnSerial, vote = !!game.vote, did = botStep(game);
   // passing the dice on, and votes, need less thought
-  game.botAt = now + (game.turnSerial !== turn || vote ? think / 2 : think);
+  game.botAt = now + (people && game.auction === a ? tempo(game.settings.speed).bidGap : game.turnSerial !== turn || vote ? think / 2 : think);
   game.botSerial = game.turnSerial;
   return did;
 }

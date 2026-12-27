@@ -918,6 +918,11 @@ h2 .ic { width: 1.1em; height: 1.1em; vertical-align: -.18em; margin-right: .1em
 .mu-styles button .ic { position: absolute; top: 4px; right: 5px; width: 14px; height: 14px; }
 @media (max-width: 480px) { .mu-styles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
+.au-quick { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+#auction .au-quick button { display: grid; justify-items: center; gap: 0; padding: 6px 4px; line-height: 1.2; min-height: 46px; touch-action: manipulation; }
+#auction #au-hint { margin-top: 10px; }
+.au-quick b { font-size: 1.05rem; } .au-quick small { color: var(--muted); font-variant-numeric: tabular-nums; }
+
 /* ===== player marks, dots, buildings ===== */
 .pdot { margin: 0 .3em 0 .2em; display: inline-block; width: .8em; height: .8em; border-radius: 50%; vertical-align: -.05em; box-shadow: 0 0 0 1.5px var(--ring); }
 .pic { position: relative; flex: none; display: inline-grid; place-items: center; }

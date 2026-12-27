@@ -377,6 +377,7 @@ export const SR = {
 "Seize mortgaged land": "Oduzmi založena imanja",
 "AUCTION": "AUKCIJA",
 "Highest bid:": "Najviša ponuda:",
+"Type your bid first.": "Prvo upiši svoju ponudu.",
 "No bids yet": "Još nema ponuda",
 "Your bid": "Tvoja ponuda",
 "Bid": "Ponudi",
@@ -788,6 +789,7 @@ export const SR = {
 
 // Text with names or amounts in it: English template ({} = a value) → Serbian ({1}, {2}… = those values).
 export const SR_PATTERNS = [
+["You have {}, not enough to go higher.", "Imaš {1}, nedovoljno za veću ponudu."],
 ["Restart the game? Everyone goes back to START with {} din and all properties return to the bank.", "Početi ispočetka? Svi se vraćaju na START sa {1} din, a sva imanja se vraćaju banci."],
 ["🤝 {} and {} made a trade.", "🤝 {1} i {2} su se dogovorili za razmenu."],
 ["🤝 {} gets {} · {} gets {}", "🤝 {1} dobija {2} · {3} dobija {4}"],

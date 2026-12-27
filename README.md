@@ -277,6 +277,7 @@ The name, board, prices, cards and artwork are GAZDA's own, and the companies on
 
 ## New in this version
 
+- **Bidding fixed**: a press on a bid button could be lost, and a typed amount wiped, whenever somebody else bid at that moment. The auction panel now stays put, its buttons raise the current bid (+1, +10, +50, +100), and computer players leave more time between bids. An open window (laws, a card, the menu) steps aside when an auction or a vote starts, instead of covering it.
 - **Kolo and trubači music**: eight original tunes in the style of Serbian dances and brass bands. Off by default; switch them on in the music player.
 - **A new board of GAZDA's own**: 36 spaces in a new order, new colour groups, prices and rents, street-sign plates with building plots, three transport spaces and three (invented) utilities. The corners are START, **Kafana**, **Pritvor** (custody) and **Racija** (a police raid).
 - **New names**: the card decks are **Promaja** (a draught: what blows in from town) and **Komšiluk** (the neighbours), and voting on rules is the **Skupština**.

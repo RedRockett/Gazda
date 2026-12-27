@@ -4,9 +4,9 @@ import { BOARD_SIZE as N } from './board.js';
 
 export const TEMPO = {
   // anim: dice, walking, payments…   read: things with words on them (cards, laws)
-  // think: a computer player's pause before the next step   auction/extend/vote/people: clocks in ms
-  normal: { anim: 1, read: 1, think: 450, auction: 15000, extend: 7000, vote: 30000, people: 8000 },
-  fast: { anim: 0.55, read: 0.8, think: 280, auction: 10000, extend: 5000, vote: 20000, people: 6000 },
+  // think: a computer player's pause before the next step   bidGap: between their bids while a person can still bid   auction/extend/vote/people: clocks in ms
+  normal: { anim: 1, read: 1, think: 450, bidGap: 1400, auction: 15000, extend: 7000, vote: 30000, people: 8000 },
+  fast: { anim: 0.55, read: 0.8, think: 280, bidGap: 900, auction: 10000, extend: 5000, vote: 20000, people: 6000 },
 };
 export const tempo = (speed) => TEMPO[speed] || TEMPO.normal;
 export const LAST_CALL_MS = 3000; // "going once, going twice, last call!" always gets its three seconds

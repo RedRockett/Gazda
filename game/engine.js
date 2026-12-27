@@ -276,7 +276,7 @@ export class Game {
         case 'roll': err = this.roll(p); break;
         case 'buy': err = this.buy(p); break;
         case 'decline': err = this.decline(p); break;
-        case 'bid': err = this.bid(p, a.amount); break;
+        case 'bid': err = this.bid(p, a.add !== undefined ? this.raise(a.add) : a.amount); break;
         case 'passBid': err = this.passBid(p); break;
         case 'endTurn': err = this.endTurn(p); break;
         case 'payBail': err = this.payBail(p); break;
@@ -952,6 +952,9 @@ export class Game {
     this.auctionTimer = setTimeout(() => { this.finishAuction(); this.flush(); },
       Math.max(0, this.auction.endsAt - Date.now()));
   }
+
+  // "+10": on top of whatever the highest bid is when it arrives, so a quick rival can't make it too low
+  raise(add) { return this.auction && [1, 10, 50, 100].includes(add) ? this.auction.bid + add : NaN; }
 
   bid(p, amount) {
     const a = this.auction;

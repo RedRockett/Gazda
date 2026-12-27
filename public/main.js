@@ -1063,6 +1063,7 @@ function renderVote() {
   const { yes, no } = v; // includes the people's vote
   const mine = meP?.bankrupt ? v.people.votes[me] : v.votes[me];
   const canVote = meP && mine === undefined;
+  if (el.hidden && canVote) makeRoom();
   el.hidden = false;
   el.innerHTML = `<div class="hint">${ic('scales')} ${v.act ? 'ONE-TIME ACT PROPOSED' : 'NEW LAW PROPOSED'}</div>
     <div class="vote-who">${pdot(author)} ${esc(author?.name || '')} proposes:</div>
@@ -1102,7 +1103,8 @@ let lastAuction = null, lastCall = 0;
 function renderAuction() {
   const a = state.auction;
   const el = $('auction');
-  if (!a) { el.hidden = true; el.innerHTML = ''; lastAuction = null; lastCall = 0; return; } // cleared, so an old "Last call!" can never flash
+  if (!a) { el.hidden = true; el.innerHTML = ''; el.dataset.key = ''; lastAuction = null; lastCall = 0; return; } // cleared, so an old "Last call!" can never flash
+  if (!lastAuction && mePlayer() && !mePlayer().bankrupt) makeRoom();
   if (lastAuction && lastAuction.tile === a.tile && a.bid > lastAuction.bid) {
     sfx.bid();
     lastCall = 0; // a new bid restarts "going once…"
@@ -1112,30 +1114,51 @@ function renderAuction() {
   const p = mePlayer();
   const t = TILES[a.tile];
   const leader = player(a.bidderId);
-  const canBid = p && !p.bankrupt;
-  const quick = [1, 10, 50, 100].map((d) => a.bid + d).filter((v) => p && v <= p.money);
-  el.hidden = false;
-  el.innerHTML = `
+  const canBid = !!p && !p.bankrupt, mine = !!leader && leader.id === me, out = !!a.out?.includes(me);
+  // The panel is built once per auction and then only its numbers change: rebuilding it on every bid
+  // would swallow a press in progress and wipe an amount being typed.
+  const key = `${a.tile}|${canBid}`;
+  if (el.hidden || el.dataset.key !== key) {
+    el.dataset.key = key;
+    el.innerHTML = `
     <div class="hint">AUCTION</div>
     <h3 data-deed="${a.tile}" style="cursor:pointer">${esc(t.name)} <small class="hint">(list price ${din(priceOf(a.tile))})</small></h3>
-    <div class="bid">${din(a.bid)}</div>
-    <div>${leader ? `Highest bid: ${pdot(leader)} ${esc(leader.name)}${leader.id === me ? ' (you)' : ''}` : 'No bids yet'}</div>
+    <div class="bid" id="au-bid"></div>
+    <div id="au-leader"></div>
     <div class="timer"><div id="auction-bar"></div></div>
     <div id="auction-call" class="auction-call" aria-live="polite"></div>
-    ${canBid ? `<div class="row">${quick.map((v) => `<button data-bid="${v}">${v}</button>`).join('')}</div>
-    <div class="row"><input id="bid-in" type="number" min="${a.bid + 1}" max="${p.money}" placeholder="Your bid" style="width:120px" />
-      <button class="primary" id="bid-go">Bid</button>${leader?.id !== me && !a.out?.includes(me) ? '<button id="bid-pass" title="Finish sooner: the auction doesn\'t wait for you">I\'m out</button>' : ''}</div>
-    <div class="hint">${a.out?.includes(me) ? 'You are out. You can still bid if you change your mind.' : `You have ${din(p.money)}. The auction ends a few seconds after the last bid.`}</div>` : ''}`;
+    ${canBid ? `<div class="row au-quick">${RAISES.map((d) => `<button data-add="${d}"><b>+${d}</b><small></small></button>`).join('')}</div>
+    <div class="row"><input id="bid-in" type="number" inputmode="numeric" placeholder="Your bid" aria-label="Your bid" style="width:120px" />
+      <button class="primary" id="bid-go">Bid</button><button id="bid-pass" title="Finish sooner: the auction doesn't wait for you">I'm out</button></div>
+    <div class="hint" id="au-hint"></div>` : ''}`;
+  }
+  el.hidden = false;
+  const put = (id, html) => { const x = $(id); if (x && x._html !== html) { x._html = html; x.innerHTML = html; } };
+  put('au-bid', din(a.bid));
+  put('au-leader', leader ? `Highest bid: ${pdot(leader)} ${esc(leader.name)}${mine ? ' (you)' : ''}` : 'No bids yet');
+  if (!canBid) return;
+  for (const b of el.querySelectorAll('[data-add]')) {
+    const v = a.bid + Number(b.dataset.add);
+    b.disabled = mine || v > p.money;
+    b.lastElementChild.textContent = String(v);
+  }
+  $('bid-in').min = a.bid + 1; $('bid-in').max = p.money;
+  $('bid-pass').hidden = mine || out;
+  put('au-hint', mine ? 'You have the highest bid.' : a.bid + 1 > p.money ? `You have ${din(p.money)}, not enough to go higher.`
+    : out ? 'You are out. You can still bid if you change your mind.' : `You have ${din(p.money)}. The auction ends a few seconds after the last bid.`);
 }
+const RAISES = [1, 10, 50, 100];
+// Auctions and votes run on a clock: a window left open (laws, a card, the menu) must not hide them
+function makeRoom() { if (!$('modal').hidden && state.status === 'playing') closeModal(); }
 $('auction').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (e.target.closest('[data-deed]')) return showDeed(Number(e.target.closest('[data-deed]').dataset.deed));
   if (!b) return;
-  if (b.dataset.bid) send('bid', { amount: Number(b.dataset.bid) });
+  if (b.dataset.add) send('bid', { add: Number(b.dataset.add) });
   if (b.id === 'bid-pass') send('passBid');
   if (b.id === 'bid-go') {
     const v = Math.floor(Number($('bid-in').value));
-    if (v > 0) send('bid', { amount: v });
+    if (v > 0) { send('bid', { amount: v }); $('bid-in').value = ''; } else toast('Type your bid first.', 'error');
   }
 });
 $('auction').addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'bid-in') $('bid-go').click(); });

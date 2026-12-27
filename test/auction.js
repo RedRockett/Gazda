@@ -1,6 +1,7 @@
 // Auction outcomes in the rules engine: won at auction, nobody bids, auctions turned off, and the real timer.
 // Run with: node test/auction.js
 import { Game } from '../game/engine.js';
+import { botTick } from '../game/bots.js';
 import { TILES } from '../shared/board.js';
 
 let failures = 0;
@@ -102,6 +103,29 @@ await new Promise((resolve) => {
     resolve();
   }, 500);
 });
+
+// Raising with a button, and computer players that leave people time to press it
+{
+  const { g } = newGame(); forceBuyPhase(g); const cur = g.current(); g.handle(cur.id, { type: 'decline' });
+  const [b1, b2] = g.players.filter((p) => p !== cur);
+  g.handle(b1.id, { type: 'bid', amount: 60 });
+  ok(g.handle(b2.id, { type: 'bid', add: 10 }) === null && g.auction.bid === 70 && g.auction.bidderId === b2.id, '+10 goes on top of the bid that stands when it arrives');
+  ok([7, -5, 'x', null].every((add) => g.handle(b1.id, { type: 'bid', add }) !== null) && g.auction.bid === 70, 'other raises are refused');
+  b1.money = 75; ok(g.handle(b1.id, { type: 'bid', add: 10 }) !== null && g.auction.bid === 70, 'and nobody can raise beyond their money');
+  g.dispose();
+}
+{
+  const g = new Game('T', () => {}, { auctionMs: 1e6, auctionExtendMs: 1e6 }); const a = g.addPlayer('Ana').player; a.connected = true;
+  for (let k = 0; k < 3; k++) g.handle(a.id, { type: 'addBot' });
+  a.ready = true; g.handle(a.id, { type: 'start' }); g.turn.idx = 0; forceBuyPhase(g); g.handle(a.id, { type: 'decline' });
+  let now = Date.now() + 1e5, acts = []; g.animUntil = 0; g.botAt = 0; const from = now;
+  for (; now < from + 9000 && g.auction; now += 50) { const was = g.auction.bid; botTick(g, now); if (g.auction && g.auction.bid !== was) acts.push(now); }
+  const gaps = acts.map((x, i) => x - (i ? acts[i - 1] : from));
+  ok(acts.length > 1 && Math.min(...gaps) >= 1300, `computer players leave at least ${Math.min(...gaps)} ms between bids while a person can bid`);
+  g.handle(a.id, { type: 'passBid' }); acts = []; const f2 = now; for (; now < f2 + 5000 && g.auction; now += 50) { const was = JSON.stringify([g.auction.bid, g.auction.out]); botTick(g, now); if (g.auction && JSON.stringify([g.auction.bid, g.auction.out]) !== was) acts.push(now); }
+  ok(acts.length < 2 || acts[1] - acts[0] < 1000, 'and hurry up once everybody else is out');
+  g.dispose();
+}
 
 console.log(failures ? `\n${failures} FAILED` : '\nall auction checks passed');
 process.exit(failures ? 1 : 0);
